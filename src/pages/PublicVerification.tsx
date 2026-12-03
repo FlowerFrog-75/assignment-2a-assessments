@@ -103,7 +103,7 @@ export default function PublicVerification({ setPage }: Props) {
       setMessage(result.error.message);
       setSource('live');
     } else if (isPreviewMode()) {
-      // Design preview only: the prototype's original behaviour, with the sample credential.
+      // Design preview only: shows the sample credential.
       setCard(walletData);
       setLedger(null);
       setOutcome(code.length > 3 ? 'verified' : 'not-found');
@@ -131,7 +131,6 @@ export default function PublicVerification({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC]">
-      {/* Public header */}
       <div className="bg-white border-b border-[#E8EAF0] px-8 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center text-sm font-bold text-white">
@@ -157,7 +156,6 @@ export default function PublicVerification({ setPage }: Props) {
       </div>
 
       <div className="max-w-5xl mx-auto px-6 py-10">
-        {/* Verify section */}
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-full px-4 py-1.5 text-sm text-emerald-700 font-body mb-4">
             🔒 Blockchain-verified credentials
@@ -168,7 +166,6 @@ export default function PublicVerification({ setPage }: Props) {
           </p>
         </div>
 
-        {/* Verify input */}
         <div className="bg-white rounded-2xl border border-[#E8EAF0] shadow-sm p-6 mb-8 max-w-xl mx-auto">
           <div className="flex gap-3">
             <input
@@ -212,11 +209,9 @@ export default function PublicVerification({ setPage }: Props) {
           )}
         </div>
 
-        {/* Credential card: the sample credential, or the live one after a code is checked.
-            (`walletData` inside is the credential being shown, so the card markup is unchanged.) */}
+        {/* `walletData` is the credential being shown: the sample one, or the live one after a check. */}
         {card && (() => { const walletData = card; return (
         <div className="bg-white rounded-2xl border border-[#E8EAF0] shadow-sm overflow-hidden">
-          {/* Card header */}
           <div className="bg-gradient-to-r from-[#1A1B2E] to-[#252641] px-8 py-6 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-2xl font-bold text-white shadow-lg">
@@ -242,7 +237,6 @@ export default function PublicVerification({ setPage }: Props) {
             </div>
           </div>
 
-          {/* Skills grid */}
           <div className="p-8">
             <h2 className="font-display font-600 text-gray-900 mb-6 flex items-center gap-2">
               Verified Skills
@@ -269,7 +263,6 @@ export default function PublicVerification({ setPage }: Props) {
               ))}
             </div>
 
-            {/* Achievements */}
             <h2 className="font-display font-600 text-gray-900 mb-4">Verified Achievements</h2>
             <div className="flex flex-wrap gap-3 mb-6">
               {walletData.achievements.map((a) => (

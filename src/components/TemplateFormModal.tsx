@@ -93,7 +93,7 @@ export default function TemplateFormModal({ options, live, initial, onClose, onS
   }
   useEffect(() => {
     loadAvailability(initial?.subject ?? '');
-    // only for the subject the form opens with; after that it reloads when the subject field loses focus
+    // Only for the opening subject; after that it reloads when the subject field loses focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

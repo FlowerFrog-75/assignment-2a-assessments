@@ -8,7 +8,7 @@ interface ClassInfo {
   students: number;
 }
 
-// Demo class, used when the API isn't running. The live list comes from GET /api/classes.
+// Design preview sample data, same shape as GET /api/classes.
 const mockClasses: ClassInfo[] = [{ id: 'demo-class', name: 'Year 10 Science', yearLevel: 10, students: 28 }];
 
 interface Props {

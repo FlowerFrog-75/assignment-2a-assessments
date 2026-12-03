@@ -1,13 +1,10 @@
 #!/usr/bin/env bash
-# Hyperledger Fabric network for the Digital Skills Wallet.
-#
-#   ./fabric/network.sh up       # first run: build everything. Later runs: start it again
+#   ./fabric/network.sh up       # first run builds everything; later runs start it again
 #   ./fabric/network.sh down     # stop the network (ledger data is kept)
 #   ./fabric/network.sh status   # containers, block height, deployed chaincode
 #   ./fabric/network.sh clean    # DELETE the network, ledger and certificates
 #
-# Only Docker is needed. The Fabric tools (cryptogen, configtxgen, osnadmin,
-# peer) run inside the hyperledger/fabric-tools image.
+# Only Docker is needed: the Fabric tools run in the hyperledger/fabric-tools image.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -17,8 +14,7 @@ CHANNEL=skillschannel
 CC_NAME=skillcoin
 CC_VERSION=1.0
 CC_SEQUENCE=1
-# Every transaction must be endorsed by BOTH organisations' peers, so neither
-# the school nor Kanavoogle can write to the ledger on its own.
+# Both organisations must endorse, so neither can write to the ledger alone.
 CC_POLICY="AND('SchoolMSP.peer','KanavoogleMSP.peer')"
 ORGS=(school kanavoogle)
 ORDERER=orderer.dsw.example:7050
@@ -28,8 +24,7 @@ COMPOSE=(docker compose -f docker-compose.yaml)
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[1;31mError: %s\033[0m\n' "$*" >&2; exit 1; }
 
-# Runs a Fabric CLI tool in the tools image. TOOLS_NET=none for steps that run
-# before the network exists.
+# TOOLS_NET=none for steps that run before the network exists.
 tools() {
   docker run --rm --network "${TOOLS_NET:-dsw-fabric}" --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$PWD:/work" -w /work "hyperledger/fabric-tools:$FABRIC_VERSION" "$@"
@@ -51,8 +46,7 @@ peer_as() {
     peer "$@"
 }
 
-# Retries a command while nodes start up. Output is printed only on the
-# final success or failure.
+# Retries while nodes start up; prints output only at the end.
 retry() {
   local attempt output=""
   for attempt in $(seq 1 15); do
@@ -95,8 +89,7 @@ join_channel() {
   done
 }
 
-# A chaincode-as-a-service package holds only the address of the running
-# chaincode. The code itself runs in that org's skillcoin-<org> container.
+# A chaincode-as-a-service package holds only the address; the code runs in skillcoin-<org>.
 package_chaincode() {
   local org=$1 dir="packages/$1"
   rm -rf "$dir" && mkdir -p "$dir"
@@ -113,8 +106,7 @@ package_id() {
 }
 
 deploy_chaincode() {
-  # SKIP_CHAINCODE_BUILD=1 uses an existing dsw/skillcoin-chaincode:1.0 image
-  # (e.g. one pulled from your registry) instead of building it here.
+  # SKIP_CHAINCODE_BUILD=1 uses an existing dsw/skillcoin-chaincode:1.0 image.
   if [ "${SKIP_CHAINCODE_BUILD:-}" = 1 ]; then
     log "Using the existing skillcoin chaincode image"
   else

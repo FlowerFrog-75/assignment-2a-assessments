@@ -3,8 +3,7 @@ import { common, msp, peer } from "@hyperledger/fabric-protos";
 import { ledgerChannel, type LedgerOrg } from "./config";
 import { getNetwork } from "./gateway";
 
-// Read-only views of the blockchain itself (blocks and their hashes), read
-// through the peer's built-in query system chaincode (qscc).
+// Blocks and their hashes, read through the peer's query system chaincode (qscc).
 
 export type ChainInfo = { height: number; currentBlockHash: string; previousBlockHash: string };
 
@@ -115,9 +114,7 @@ function decodeTransaction(envelopeBytes: Uint8Array, validationCode: number): B
   return tx;
 }
 
-// --- Block header hash -------------------------------------------------------
 // Fabric hashes the ASN.1 DER encoding of (number, previousHash, dataHash).
-// Recomputing it shows that each block really links to the one before it.
 
 function derLength(length: number): Buffer {
   if (length < 0x80) return Buffer.from([length]);

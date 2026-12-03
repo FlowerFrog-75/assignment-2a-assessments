@@ -1,8 +1,6 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
-// Encrypts small secrets (2FA keys) before they are stored in MongoDB, so a
-// copy of the database alone can't be used to generate anyone's codes.
-// The key comes from APP_SECRET, which lives only in the server's environment.
+// Encrypts 2FA keys and codes with APP_SECRET, so a database copy alone is useless.
 
 let warned = false;
 

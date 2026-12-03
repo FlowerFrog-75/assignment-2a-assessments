@@ -98,7 +98,6 @@ export default function LoginPage({ setPage }: LoginPageProps) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] flex">
-      {/* Left panel */}
       <div className="hidden lg:flex flex-col w-[480px] bg-[#1A1B2E] relative overflow-hidden">
         <div className="absolute inset-0">
           <div className="absolute top-20 left-10 w-64 h-64 bg-purple-600/20 rounded-full blur-3xl"></div>
@@ -145,7 +144,6 @@ export default function LoginPage({ setPage }: LoginPageProps) {
         </div>
       </div>
 
-      {/* Right panel */}
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
           {sample && view === 'signin' && step === 'password' && (

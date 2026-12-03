@@ -63,7 +63,7 @@ async function submit(attempt: AssessmentAttemptDocument, timedOut = false) {
   attempt.status = "submitted";
   attempt.submittedAt = timedOut && attempt.endsAt ? attempt.endsAt : new Date();
   if (await autoMark(attempt)) {
-    // Everything was multiple choice: the result is ready for the teacher to release.
+    // All multiple choice, so it's already marked and only needs releasing.
     attempt.set("result", computeResult(attempt));
     attempt.status = "marked";
     attempt.markedAt = new Date();
@@ -210,8 +210,6 @@ assessmentRoutes.post("/me/attempts/:attemptId/submit", ...student, async (req, 
   res.json({ status: attempt.status });
 });
 
-// ---------------------------------------------------------------- consent
-
 /** GET /api/me/consents: the student's teachers and what each may see. */
 assessmentRoutes.get("/me/consents", ...student, async (req, res) => {
   const me = currentUser(req);
@@ -265,8 +263,6 @@ assessmentRoutes.delete("/me/consents/:consentId", ...student, async (req, res) 
   await log(req, me, "consent.revoke", `Consent withdrawn from ${teacher?.firstName} ${teacher?.lastName}`);
   res.json({ ok: true });
 });
-
-// ----------------------------------------------------- verification links
 
 /** GET /api/me/verification-links */
 assessmentRoutes.get("/me/verification-links", ...student, async (req, res) => {

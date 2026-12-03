@@ -1,7 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
-// scrypt is a memory-hard password hash built into Node.js, so it needs no
-// native dependency. Parameters follow the OWASP Password Storage Cheat Sheet.
+// scrypt, with parameters from the OWASP Password Storage Cheat Sheet.
 const PARAMS = { N: 2 ** 17, r: 8, p: 1 } as const;
 const KEY_LENGTH = 64;
 const MAX_MEMORY = 256 * 1024 * 1024;

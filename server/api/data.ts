@@ -1,4 +1,3 @@
-// Shared queries for the API routes.
 import type { Types } from "mongoose";
 import { SKILL_KEYS, type SkillKey } from "../db/constants";
 import {
@@ -16,6 +15,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Extra fields for the JSON response, e.g. the ID of a job that's in the way. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super(message);
   }

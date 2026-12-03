@@ -1,5 +1,5 @@
-// The AI question generator's API. Jobs run in the background; the teacher's
-// screen polls the job to show the agents' steps as they happen.
+// Question-generation jobs run in the background; the screen polls a job to
+// show its steps as they happen.
 import { Router, type Request } from "express";
 import { Types } from "mongoose";
 import { SKILL_KEYS, skillLabel, type SkillKey } from "../db/constants";
@@ -15,6 +15,25 @@ const staff = [requireAuth(), requireRole("teacher", "admin")];
 
 const MAX_ITEMS = () => Math.max(1, Number(process.env.AI_MAX_ITEMS_PER_JOB ?? 10));
 const DAILY_JOBS = () => Math.max(1, Number(process.env.AI_DAILY_JOBS ?? 20));
+const STALE_AFTER_MS = 30 * 60_000;
+
+type Actor = "author" | "validator" | "system";
+
+async function addStep(jobId: Types.ObjectId, actor: Actor, text: string) {
+  await AiJobModel.updateOne({ _id: jobId }, { $push: { steps: { actor, text: text.slice(0, 1_000), at: new Date() } } });
+}
+
+async function failJob(jobId: Types.ObjectId, message: string) {
+  await addStep(jobId, "system", `Stopped: ${message}`);
+  await AiJobModel.updateOne({ _id: jobId }, { $set: { status: "failed", error: message, finishedAt: new Date() } });
+}
+
+/** Jobs left running when the server stopped can never finish. Run at start-up and shutdown. */
+export async function failInterruptedJobs(message = "The server restarted while this was running. Try again.") {
+  const jobs = await AiJobModel.find({ status: { $in: ["queued", "running"] } }, { _id: 1 }).lean();
+  for (const job of jobs) await failJob(job._id, message);
+  return jobs.length;
+}
 
 function audit(req: Request, me: UserDocument, action: string, label: string, details: Record<string, unknown> = {}) {
   return appendAuditLog({ actor: me._id, actorRole: me.role, action, ip: req.ip, userAgent: req.get("user-agent"), status: "success", details: { label, ...details } });
@@ -30,8 +49,11 @@ async function startJob(req: Request, request: ItemRequest, label: string) {
   const me = currentUser(req);
   const mode = aiMode();
   if (mode === "off") throw new ApiError(409, "ai_off", "AI isn't set up on this server. An administrator needs to add ANTHROPIC_API_KEY.");
-  if (await AiJobModel.exists({ requestedBy: me._id, status: { $in: ["queued", "running"] } })) {
-    throw new ApiError(409, "ai_busy", "You already have an AI job running. Wait for it to finish.");
+  const active = await AiJobModel.findOne({ requestedBy: me._id, status: { $in: ["queued", "running"] } }, { createdAt: 1 }).sort({ createdAt: -1 });
+  if (active && Date.now() - active.createdAt.getTime() > STALE_AFTER_MS) {
+    await failJob(active._id, "Timed out.");
+  } else if (active) {
+    throw new ApiError(409, "ai_busy", "You already have an AI job running.", { jobId: active._id.toString() });
   }
   const today = await AiJobModel.countDocuments({ requestedBy: me._id, createdAt: { $gt: new Date(Date.now() - 86_400_000) } });
   if (today >= DAILY_JOBS()) throw new ApiError(429, "ai_daily_limit", `You've reached today's limit of ${DAILY_JOBS()} AI jobs.`);
@@ -42,13 +64,12 @@ async function startJob(req: Request, request: ItemRequest, label: string) {
   const job = await AiJobModel.create({ kind: "generate_items", status: "running", requestedBy: me._id, params: request, mode, model: aiStatus().model ?? undefined });
   await audit(req, me, "ai.generate", label, { job: job._id.toString(), mode });
 
-  // Run in the background. Each step is appended to the job for the live timeline.
-  const log = async (actor: "author" | "validator" | "system", text: string) => {
-    await AiJobModel.updateOne({ _id: job._id }, { $push: { steps: { actor, text: text.slice(0, 1_000), at: new Date() } } });
-  };
+  const log = (actor: Actor, text: string) => addStep(job._id, actor, text);
   generateItems({ request, requestedBy: me._id, log, mode })
     .then(async (result) => {
-      await log("system", `Done: ${result.queued.length} question${result.queued.length === 1 ? "" : "s"} queued for your review${result.drafts.length ? `, ${result.drafts.length} kept as draft${result.drafts.length === 1 ? "" : "s"} (didn't pass review)` : ""}. Nothing is used until a teacher approves it.`);
+      const q = result.queued.length;
+      const d = result.drafts.length;
+      await log("system", `Done: ${q} question${q === 1 ? "" : "s"} waiting for your review${d ? `, ${d} kept as draft${d === 1 ? "" : "s"} (didn't pass review)` : ""}.`);
       await AiJobModel.updateOne(
         { _id: job._id },
         { $set: { status: "succeeded", queuedItems: result.queued, draftItems: result.drafts, usage: result.usage, model: result.model, finishedAt: new Date() } },
@@ -57,9 +78,9 @@ async function startJob(req: Request, request: ItemRequest, label: string) {
     .catch(async (error) => {
       const message = describeAiError(error);
       console.warn("[ai] job failed:", message);
-      await log("system", `Stopped: ${message}`).catch(() => undefined);
-      await AiJobModel.updateOne({ _id: job._id }, { $set: { status: "failed", error: message, finishedAt: new Date() } });
-    });
+      await failJob(job._id, message);
+    })
+    .catch((error: Error) => console.error("[ai] couldn't record the job's result:", error.message));
   return job;
 }
 
@@ -135,9 +156,10 @@ aiRoutes.get("/ai/jobs/:id", ...staff, async (req, res) => {
   res.json(await jobView(job));
 });
 
-/** GET /api/ai/jobs: recent jobs (yours; admins see everyone's). */
+/** GET /api/ai/jobs?limit=: your recent jobs, newest first. */
 aiRoutes.get("/ai/jobs", ...staff, async (req, res) => {
   const me = currentUser(req);
-  const jobs = await AiJobModel.find(me.role === "admin" ? {} : { requestedBy: me._id }).sort({ createdAt: -1 }).limit(20);
+  const limit = Math.min(20, Math.max(1, Number(req.query.limit) || 20));
+  const jobs = await AiJobModel.find({ requestedBy: me._id }).sort({ createdAt: -1 }).limit(limit);
   res.json({ jobs: await Promise.all(jobs.map(jobView)) });
 });

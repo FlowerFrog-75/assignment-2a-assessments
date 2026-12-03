@@ -1,6 +1,6 @@
 import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
 
-/** One step of an agent run, shown to the teacher as a timeline. */
+/** One step of a job, shown to the teacher as a timeline. */
 const stepSchema = new Schema(
   {
     at: { type: Date, default: Date.now },
@@ -10,10 +10,7 @@ const stepSchema = new Schema(
   { _id: false },
 );
 
-/**
- * A run of the AI question generator. The teacher watches its steps live,
- * then reviews the questions it queued (nothing is used until approved).
- */
+/** A run of the AI question generator. */
 const aiJobSchema = new Schema(
   {
     kind: { type: String, enum: ["generate_items"], required: true },

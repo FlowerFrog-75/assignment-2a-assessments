@@ -1,6 +1,5 @@
-// Data for the admin "Blockchain Ledger" screen (src/pages/LedgerOverview.tsx): a
-// wallet read from the ledger, its evidence checked against MongoDB, and the
-// most recent blocks with their hashes recalculated.
+// The admin Blockchain Ledger screen: a wallet read from the ledger, its
+// evidence checked against MongoDB, and recent blocks with their hashes recomputed.
 import { Router } from "express";
 import {
   AssessmentAttemptModel,
@@ -68,13 +67,11 @@ export async function loadLedgerOverview(requestedWallet?: string): Promise<Ledg
     .sort({ lastName: 1 })
     .lean();
   const students = studentDocs.map((s) => ({ walletId: s.walletId!, name: `${s.firstName} ${s.lastName}` }));
-  // Default: the student with the most recent coins.
   const latest = await WalletEventModel.findOne({}, { student: 1 }).sort({ createdAt: -1 }).lean();
   const latestWallet = latest ? studentDocs.find((s) => s._id.equals(latest.student))?.walletId : undefined;
   const walletId = (requestedWallet?.trim() || latestWallet || students[0]?.walletId || "").toUpperCase();
   const student = studentDocs.find((s) => s.walletId === walletId);
 
-  // --- The ledger (Hyperledger Fabric) ---
   let ledger: LedgerOverviewData["ledger"];
   try {
     const [info, recent, wallet] = await Promise.all([
@@ -84,7 +81,7 @@ export async function loadLedgerOverview(requestedWallet?: string): Promise<Ledg
     ]);
     const blocks: BlockView[] = recent.slice(0, BLOCKS_SHOWN).map((block, i) => ({
       ...block,
-      // null = nothing older to compare against (the genesis block)
+      // null for the genesis block: nothing older to compare against
       linksToPrevious: recent[i + 1] ? block.previousHash === recent[i + 1].hash : null,
     }));
     const chainIntact =
@@ -94,7 +91,6 @@ export async function loadLedgerOverview(requestedWallet?: string): Promise<Ledg
     ledger = { ok: false, error: describeLedgerError(error) };
   }
 
-  // --- The school's own records (MongoDB) ---
   const schoolBalances = emptyBalances();
   const evidence: EvidenceRow[] = [];
   const blockNumbers: Record<string, number | undefined> = {};
@@ -149,10 +145,7 @@ export async function loadLedgerOverview(requestedWallet?: string): Promise<Ledg
 
 export const ledgerRoutes = Router();
 
-/**
- * GET /api/ledger/overview?wallet=DSW-...: everything the Blockchain Ledger screen
- * shows. Administrators only.
- */
+/** GET /api/ledger/overview?wallet=: administrators only. */
 ledgerRoutes.get("/ledger/overview", requireAuth(), requireRole("admin"), async (req, res) => {
   const wallet = typeof req.query.wallet === "string" ? req.query.wallet : undefined;
   const [data, school] = await Promise.all([loadLedgerOverview(wallet), currentSchool()]);

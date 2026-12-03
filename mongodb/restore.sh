@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Restore a backup made by backup.sh into the Docker MongoDB server.
-# WARNING: this REPLACES the current contents of the app database.
-#
-#   ./mongodb/restore.sh mongodb/backups/dsw-20261031-023000.archive.gz
+# ./mongodb/restore.sh mongodb/backups/dsw-20261031-023000.archive.gz
+# REPLACES the current contents of the app database.
 set -euo pipefail
 
 file="${1:?Usage: $0 <backup.archive.gz>}"

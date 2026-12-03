@@ -1,14 +1,5 @@
-// Shared chart components. One visual language for every screen:
-//
-// - Skill levels use the same four bands everywhere (Beginning < 50,
-//   Developing 50-74, Proficient 75-89, Advanced 90+), drawn as quiet gray
-//   bands behind the bars so a score reads against its level.
-// - The person in focus is the one coloured mark (brand purple). Comparison
-//   marks (class average) are a thin dark tick: a reference, not a series.
-// - Magnitude across many students uses one blue ramp, binned by level, with
-//   the value printed in every cell (colour is never the only cue).
-// - Values are printed next to their marks; hover/focus adds the detail.
-// - Skills that haven't been assessed say so, instead of showing 0.
+// The person in focus is the one purple mark; the class average is a dark tick.
+// Values are always printed, so colour is never the only cue.
 import { useId, type ReactNode } from 'react';
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -25,7 +16,7 @@ export function levelOf(percent: number): LevelLabel {
   return [...LEVELS].reverse().find((l) => percent >= l.from)?.label ?? 'Beginning';
 }
 
-/** Ordinal blue ramp, one step per level (validated reference ramp, steps 150/300/450/600). */
+/** One blue step per level. */
 export const LEVEL_FILL: Record<LevelLabel, { bg: string; text: string }> = {
   Beginning: { bg: '#b7d3f6', text: '#0d366b' },
   Developing: { bg: '#6da7ec', text: '#0b0b0b' },
@@ -35,8 +26,6 @@ export const LEVEL_FILL: Record<LevelLabel, { bg: string; text: string }> = {
 
 const ACCENT = '#7c3aed'; // brand purple: the person in focus
 const REFERENCE_INK = '#1f2937'; // gray-800: class-average tick
-
-// ------------------------------------------------------------ headlines
 
 export interface SkillValue {
   name: string;
@@ -66,8 +55,6 @@ export function comparisonFinding(rows: SkillValue[], who = 'Above'): string | n
   const above = pairs.filter((r) => (r.score as number) > (r.compare as number)).length;
   return `${who} the class average in ${above} of ${pairs.length} skill${pairs.length === 1 ? '' : 's'}`;
 }
-
-// ------------------------------------------------------- small pieces
 
 export function Delta({ value, suffix = '', title }: { value: number | null | undefined; suffix?: string; title?: string }) {
   if (value === null || value === undefined) return <span className="text-xs text-gray-300">—</span>;
@@ -119,8 +106,6 @@ export function CompareLegend({ you = 'Score', reference = 'Class average' }: { 
     </div>
   );
 }
-
-// ------------------------------------------------------ skill bullets
 
 export interface BulletRow extends SkillValue {
   key?: string;
@@ -196,7 +181,6 @@ export function SkillBullets({
             >
               <span className={`text-sm truncate ${assessed ? 'text-gray-800' : 'text-gray-400'}`}>{row.name}</span>
               <div className="relative h-6">
-                {/* level bands */}
                 {LEVELS.map((l, i) => (
                   <div key={l.label} className="absolute inset-y-0" style={{ left: `${l.from}%`, width: `${l.to - l.from}%`, background: i % 2 ? '#ebebef' : '#f4f4f6' }} />
                 ))}
@@ -211,7 +195,6 @@ export function SkillBullets({
                     style={{ left: `calc(${row.compare}% - 1px)`, background: REFERENCE_INK, boxShadow: '0 0 0 2px #fff' }}
                   />
                 )}
-                {/* hover / focus card */}
                 <div className="pointer-events-none absolute z-10 bottom-full mb-1 left-0 hidden group-hover:block group-focus-visible:block whitespace-nowrap rounded-lg bg-gray-900 px-2.5 py-1.5 text-[11px] text-white shadow-lg">
                   <div className="font-semibold">{row.name}</div>
                   {assessed ? (
@@ -239,8 +222,6 @@ export function SkillBullets({
     </div>
   );
 }
-
-// ---------------------------------------------- level distribution bar
 
 /** How many people sit in each level (plus those with no results), as one 100% bar. */
 export function LevelDistribution({ values, noneLabel = 'No results yet' }: { values: (number | null)[]; noneLabel?: string }) {
@@ -274,8 +255,6 @@ export function LevelDistribution({ values, noneLabel = 'No results yet' }: { va
     </div>
   );
 }
-
-// ------------------------------------------------------ heatmap cell
 
 export function HeatCell({ value, label }: { value: number | null; label?: string }) {
   if (value === null) {
@@ -313,8 +292,6 @@ export function HeatLegend() {
   );
 }
 
-// ------------------------------------------------------ trend line
-
 export interface TrendPoint {
   label: string;
   value: number;
@@ -342,7 +319,6 @@ export function TrendChart({ points, height = 200, minPoints = 2, emptyText }: {
     <div style={{ height }} aria-label={`Trend: ${points.map((p) => `${p.label} ${p.value}%`).join(', ')}`} role="img" id={id}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 12, right: 40, bottom: 4, left: -16 }}>
-          {/* Hairlines at the level boundaries (50 Developing, 75 Proficient, 90 Advanced). */}
           {[50, 75, 90].map((y) => (
             <ReferenceLine key={y} y={y} stroke="#e1e0d9" />
           ))}
@@ -387,8 +363,6 @@ export function TrendChart({ points, height = 200, minPoints = 2, emptyText }: {
     </div>
   );
 }
-
-// --------------------------------------------------- monthly columns
 
 /** Discrete periods as columns with value labels (e.g. coins earned per month). */
 export function PeriodColumns({ data, unit, height = 120, tone = 'light' }: { data: { label: string; value: number }[]; unit: string; height?: number; tone?: 'light' | 'dark' }) {

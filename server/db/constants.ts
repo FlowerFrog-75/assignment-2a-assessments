@@ -1,6 +1,3 @@
-// Shared constants for the data model. This file has no database imports, so
-// Client Components may import it directly (e.g. for skill labels).
-
 /** The seven core skills the Digital Skills Wallet tracks. */
 export const SKILLS = [
   { key: "analytical-thinking", label: "Analytical Thinking" },
@@ -31,11 +28,7 @@ export const TEMPLATE_STATUSES = ["draft", "published", "archived"] as const;
 
 export const ITEM_TYPES = ["multiple_choice", "short_response"] as const;
 export const ITEM_SOURCES = ["teacher", "ai"] as const;
-/**
- * Item bank lifecycle. AI-drafted items go draft -> pending_review once the
- * AI has validated them. Only an educator can move an item to approved, and
- * only approved items may be used in an assessment.
- */
+/** Only a teacher can approve an item, and only approved items go on papers. */
 export const ITEM_STATUSES = ["draft", "pending_review", "approved", "rejected", "retired"] as const;
 
 /** Item complexity, 1 (recall) to 5 (complex reasoning). Scoring weights by it. */

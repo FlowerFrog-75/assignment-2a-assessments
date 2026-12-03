@@ -11,7 +11,7 @@ const mockLogs = [
   { id: 'LOG-0841', user: 'Jordan Smith', role: 'Student', action: 'Assessment Started', resource: 'Critical Thinking in Data Interpretation', ip: '192.168.1.42', time: '2024-10-16 14:23:11', status: 'Success', flag: false },
   { id: 'LOG-0842', user: 'Maya Patel', role: 'Student', action: 'Assessment Submitted', resource: 'Research Methods & Source Evaluation', ip: '192.168.1.55', time: '2024-10-16 14:41:07', status: 'Success', flag: false },
   { id: 'LOG-0843', user: 'Ethan Clarke', role: 'Student', action: 'Assessment Abandoned', resource: 'Decision-Making Under Uncertainty', ip: '192.168.1.38', time: '2024-10-16 13:58:33', status: 'Warning', flag: true },
-  { id: 'LOG-0844', user: 'Ms. Chen', role: 'Teacher', action: 'Results Viewed', resource: 'Class 11B — Term 3 Results', ip: '10.0.0.15', time: '2024-10-16 15:02:19', status: 'Success', flag: false },
+  { id: 'LOG-0844', user: 'Ms. Chen', role: 'Teacher', action: 'Results Viewed', resource: 'Class 11B, Term 3 Results', ip: '10.0.0.15', time: '2024-10-16 15:02:19', status: 'Success', flag: false },
   { id: 'LOG-0845', user: 'Sofia Rodriguez', role: 'Student', action: 'Wallet Shared', resource: 'DSW-2024-SR-1148 Public Link', ip: '192.168.1.71', time: '2024-10-16 12:11:55', status: 'Success', flag: false },
   { id: 'LOG-0846', user: 'Unknown', role: 'External', action: 'Credential Verified', resource: 'DSW-2024-SR-1148', ip: '203.44.12.88', time: '2024-10-16 15:45:02', status: 'Success', flag: false },
   { id: 'LOG-0847', user: 'Liam Nguyen', role: 'Student', action: 'Login Attempt Failed', resource: 'Auth System', ip: '192.168.1.29', time: '2024-10-16 11:33:48', status: 'Error', flag: true },
@@ -19,7 +19,7 @@ const mockLogs = [
   { id: 'LOG-0849', user: 'Admin', role: 'Admin', action: 'Assessment Published', resource: 'Growth Mindset & Resilience Survey', ip: '10.0.0.1', time: '2024-10-16 09:00:00', status: 'Success', flag: false },
   { id: 'LOG-0850', user: 'Ava Thompson', role: 'Student', action: 'Assessment Time Expired', resource: 'Collaborative Problem Solving', ip: '192.168.1.91', time: '2024-10-15 16:22:10', status: 'Warning', flag: true },
   { id: 'LOG-0851', user: 'Noah Kim', role: 'Student', action: 'Wallet Accessed', resource: 'DSW-2024-NK-1152', ip: '192.168.1.67', time: '2024-10-15 15:48:33', status: 'Success', flag: false },
-  { id: 'LOG-0852', user: 'Ms. Chen', role: 'Teacher', action: 'Student Record Exported', resource: 'Jordan Smith — Full Report', ip: '10.0.0.15', time: '2024-10-15 14:05:17', status: 'Success', flag: false },
+  { id: 'LOG-0852', user: 'Ms. Chen', role: 'Teacher', action: 'Student Record Exported', resource: 'Jordan Smith, full report', ip: '10.0.0.15', time: '2024-10-15 14:05:17', status: 'Success', flag: false },
 ];
 
 const statusColor: Record<string, string> = {
@@ -35,8 +35,7 @@ const roleColor: Record<string, string> = {
   External: 'bg-blue-50 text-blue-700',
 };
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/audit-logs in the same shape.
+// Design preview sample data, same shape as GET /api/audit-logs.
 const mockAudit = {
   lastUpdated: 'October 16, 2024 at 16:02',
   chain: { ok: true, checked: mockLogs.length } as { ok: boolean; checked: number; brokenAt?: number; reason?: string },
@@ -75,7 +74,6 @@ export default function AccessLogging({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -112,7 +110,6 @@ export default function AccessLogging({ setPage }: Props) {
         </div>
       </div>
 
-      {/* Summary stats */}
       <div className="grid grid-cols-4 gap-4 mb-6">
         {[
           { label: 'Total Events', value: logs.length, icon: '📋', color: 'text-gray-700', bg: 'bg-gray-50' },
@@ -129,9 +126,7 @@ export default function AccessLogging({ setPage }: Props) {
       </div>
 
       <div className="flex gap-5">
-        {/* Log table */}
         <div className={`flex-1 bg-white rounded-xl border border-[#E8EAF0] shadow-sm ${selectedLog ? 'w-0' : ''}`}>
-          {/* Filters */}
           <div className="flex items-center gap-3 px-5 py-4 border-b border-[#F0F2F7]">
             <div className="relative">
               <svg width="13" height="13" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -236,7 +231,6 @@ export default function AccessLogging({ setPage }: Props) {
           </div>
         </div>
 
-        {/* Detail panel */}
         {selectedLog && (
           <div className="w-80 flex-shrink-0 bg-white rounded-xl border border-[#E8EAF0] shadow-sm">
             <div className="flex items-center justify-between px-5 py-4 border-b border-[#F0F2F7]">

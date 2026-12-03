@@ -1,5 +1,4 @@
-// Routes behind the student screens and the teacher's Individual Results screen.
-// Each returns the same shape as the mock data in the matching src/pages file.
+// The student screens, and the teacher's Individual Results screen.
 import { Router } from "express";
 import { currentUser, requireAuth, requireRole } from "../auth/session";
 import { Types } from "mongoose";
@@ -42,7 +41,6 @@ import {
 
 export const studentRoutes = Router();
 
-/** Student Dashboard */
 studentRoutes.get("/me/dashboard", requireAuth(), requireRole("student"), async (req, res) => {
   const student = currentUser(req);
   const released = await releasedAttempts(student._id);
@@ -118,7 +116,6 @@ studentRoutes.get("/me/dashboard", requireAuth(), requireRole("student"), async 
   });
 });
 
-/** Digital Skills Wallet */
 studentRoutes.get("/me/wallet", requireAuth(), requireRole("student"), async (req, res) => {
   const student = currentUser(req);
   const released = await releasedAttempts(student._id);
@@ -173,7 +170,7 @@ studentRoutes.get("/me/wallet", requireAuth(), requireRole("student"), async (re
   });
 });
 
-/** Assessment Results: the student's most recently released result (or ?attempt=<id>). */
+/** The student's latest released result, or ?attempt=<id>. */
 studentRoutes.get("/me/results/latest", requireAuth(), requireRole("student"), async (req, res) => {
   const student = currentUser(req);
   const requested = typeof req.query.attempt === "string" && Types.ObjectId.isValid(req.query.attempt) ? new Types.ObjectId(req.query.attempt) : null;
@@ -221,10 +218,9 @@ studentRoutes.get("/me/results/latest", requireAuth(), requireRole("student"), a
 });
 
 /**
- * Individual Results (teacher view). Only shown if the student has given the
- * teacher consent, and only for students in the teacher's classes. Admins
- * can see every student (oversight). Every view, allowed or not, is written
- * to the audit log, which the student can see.
+ * Individual Results. Teachers need the student's consent and must teach them;
+ * admins can see every student. Every view, allowed or not, goes in the audit
+ * log, which the student can see.
  */
 studentRoutes.get("/students/:walletId/profile", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const student = await findStudent(String(req.params.walletId));
@@ -301,7 +297,7 @@ studentRoutes.get("/students/:walletId/profile", requireAuth(), requireRole("tea
   });
 });
 
-/** POST /api/students/:walletId/notes { body }: a teacher's note (needs the same access as viewing). */
+/** POST /api/students/:walletId/notes { body }: needs the same access as viewing. */
 studentRoutes.post("/students/:walletId/notes", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const student = await findStudent(String(req.params.walletId));
   const viewer = currentUser(req);

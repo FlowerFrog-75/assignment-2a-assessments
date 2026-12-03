@@ -11,13 +11,8 @@ type AppendOnlyOptions = {
 };
 
 /**
- * Makes a collection append-only at the application level. Inserts work as
- * normal. Deletes, replacements and updates outside `mutablePaths` throw.
- *
- * This is a guard against mistakes in app code, not a security boundary:
- * someone with direct database access can still change data. Wallet events
- * get their real immutability from the Hyperledger Fabric ledger, and the
- * audit log's hash chain makes tampering detectable.
+ * Deletes, replacements and updates outside `mutablePaths` throw. This guards
+ * against app bugs, not attackers: the ledger and the audit hash chain do that.
  */
 export function appendOnly(schema: Schema, { name, mutablePaths = [] }: AppendOnlyOptions): void {
   const isMutable = (path: string) =>

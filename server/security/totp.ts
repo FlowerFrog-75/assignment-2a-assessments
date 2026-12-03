@@ -1,7 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-// Time-based one-time passwords (RFC 6238), as used by Google Authenticator,
-// Microsoft Authenticator, 1Password etc.: SHA-1, 6 digits, 30-second steps.
+// TOTP (RFC 6238): SHA-1, 6 digits, 30-second steps.
 
 const BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const STEP_SECONDS = 30;
@@ -52,11 +51,7 @@ function hotp(key: Buffer, counter: number): string {
   return code.toString().padStart(6, "0");
 }
 
-/**
- * Checks a 6-digit code, allowing one step of clock drift either way.
- * Returns the time step that matched (store it to stop the same code being
- * used twice), or null.
- */
+/** Allows one step of clock drift. Returns the matching step (store it to block reuse), or null. */
 export function verifyTotp(secret: string, code: string, now = Date.now()): number | null {
   if (!/^\d{6}$/.test(code)) return null;
   const key = base32Decode(secret);

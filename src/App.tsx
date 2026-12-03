@@ -53,7 +53,6 @@ function Shell() {
     window.scrollTo(0, 0);
   };
 
-  // Back and forward buttons.
   useEffect(() => {
     const onHashChange = () => {
       const next = pageFromHash();

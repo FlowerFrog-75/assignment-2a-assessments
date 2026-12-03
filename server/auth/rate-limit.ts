@@ -2,13 +2,8 @@ import type { Request, RequestHandler } from "express";
 import { ApiError } from "../api/data";
 
 /**
- * Simple in-memory limiter: at most `max` requests per `windowMs` per key
- * (by default the client's IP address). Fine for a single server. Behind a
- * load balancer you'd use a shared store.
- *
- * Schools often put every student behind one public IP address, so per-IP
- * limits must be generous. Pass `key` to also limit per account (e.g. by
- * email), which is what stops password guessing, together with lockouts.
+ * In memory, so per server process. Keyed by IP by default; schools often share
+ * one IP, so per-IP limits are generous and `key` adds a per-account limit.
  */
 export function rateLimit(name: string, max: number, windowMs: number, key: (req: Request) => string = (req) => req.ip ?? "unknown"): RequestHandler {
   const hits = new Map<string, number[]>();

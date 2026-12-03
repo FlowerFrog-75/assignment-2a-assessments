@@ -1,5 +1,3 @@
-// Small shared building blocks for the admin, teacher and student screens,
-// styled to match the original Figma Make designs.
 import { useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import type { ApiError } from '../lib/api';
 
@@ -216,9 +214,7 @@ export const SKILL_OPTIONS = [
 
 export const skillLabel = (key: string) => SKILL_OPTIONS.find((s) => s.key === key)?.label ?? key;
 
-// ------------------------------------------------------------ AI patterns
-// One visual language for anything the AI touched: a violet accent, a clear
-// label of where it came from, and the teacher always in control.
+// Anything the AI touched: violet accent, a label saying where it came from, and the teacher decides.
 
 /** Where a question came from, so AI work is never mistaken for a teacher's. */
 export function AiBadge({ model, passed }: { model?: string | null; passed?: boolean | null }) {

@@ -35,18 +35,13 @@ function setCookie(req: Request, res: Response, token: string, maxAgeSeconds: nu
   );
 }
 
-/**
- * Sample-school accounts (simple passwords, no 2FA) only work while sample
- * mode is on: by default in development, and in production only with
- * SAMPLE_SCHOOL=on. A forgotten sample account can't be used on a real server.
- */
+/** On by default in development; in production only with SAMPLE_SCHOOL=on. */
 export function sampleModeEnabled(): boolean {
   const setting = process.env.SAMPLE_SCHOOL;
   if (setting) return setting === "on";
   return process.env.NODE_ENV !== "production";
 }
 
-/** Sample accounts skip 2FA (and only exist while sample mode is on). */
 export function isSampleUser(user: UserDocument): boolean {
   return Boolean(user.sample) && sampleModeEnabled();
 }

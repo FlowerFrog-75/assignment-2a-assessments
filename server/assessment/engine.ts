@@ -1,9 +1,5 @@
-// The assessment engine: builds each student's paper from the item bank,
-// and marks it.
-//
-// Papers are reproducible. Each attempt stores a random seed; the same seed,
-// template and item bank always give the same questions in the same order,
-// so a paper can be rebuilt later to check it.
+// Builds and marks papers. The same seed, template and question bank always
+// give the same paper, so it can be rebuilt later to check it.
 import { createHash, randomBytes } from "node:crypto";
 import type { Types } from "mongoose";
 import { SKILL_KEYS, type SkillKey } from "../db/constants";
@@ -59,11 +55,6 @@ export async function blueprintAvailability(template: Pick<AssessmentTemplateDoc
   );
 }
 
-/**
- * Draws the paper: for each blueprint row, `count` approved items of that
- * subject, skill and complexity, chosen by the seed. Then the whole paper is
- * shuffled (also by the seed).
- */
 export async function buildPaper(template: AssessmentTemplateDocument, seed: string): Promise<PaperQuestion[]> {
   const chosen: PaperQuestion[] = [];
   for (const [index, row] of template.blueprint.entries()) {
@@ -99,11 +90,7 @@ export function gradeFor(percent: number): string {
 /** Skill coins for a skill score: 10 coins per mark. */
 export const COINS_PER_POINT = 10;
 
-/**
- * Marks multiple-choice answers automatically. Short responses keep the
- * marks a teacher gave (or stay unmarked). Returns true if every question
- * now has a mark.
- */
+/** Marks multiple choice; written answers keep the teacher's marks. True once everything has a mark. */
 export async function autoMark(attempt: AssessmentAttemptDocument): Promise<boolean> {
   const items = await AssessmentItemModel.find({ _id: { $in: attempt.questions.map((q) => q.item) } }).select("+answer").lean();
   const byId = new Map(items.map((i) => [i._id.toString(), i]));
@@ -119,7 +106,7 @@ export async function autoMark(attempt: AssessmentAttemptDocument): Promise<bool
       response.pointsAwarded = response.correct ? question.maxPoints : 0;
     } else if (!response.answer?.trim()) {
       response.correct = false;
-      response.pointsAwarded = 0; // nothing written, nothing to mark
+      response.pointsAwarded = 0;
     }
   }
   return attempt.responses.every((r) => typeof r.pointsAwarded === "number");

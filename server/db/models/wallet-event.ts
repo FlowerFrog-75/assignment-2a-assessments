@@ -5,12 +5,8 @@ import { appendOnly } from "../plugins/append-only";
 export type SkillBalance = { skill: SkillKey; coins: number };
 
 /**
- * Append-only history of skill coins. A student's wallet is the sum of their
- * events. Removing a coin adds a "revoked" event and never deletes the
- * original, so the full history stays visible to the student.
- *
- * MongoDB is not the system of record for coins. Each event is also written
- * to Hyperledger Fabric, and `ledger` tracks that sync.
+ * Append-only: revoking adds a "revoked" event and never deletes the original.
+ * The ledger is the system of record; `ledger` tracks each event's sync.
  */
 const walletEventSchema = new Schema(
   {
@@ -51,8 +47,7 @@ appendOnly(walletEventSchema, { name: "WalletEvent", mutablePaths: ["ledger"] })
 
 walletEventSchema.index({ student: 1, skill: 1, createdAt: -1 }); // wallet history
 walletEventSchema.index({ "ledger.status": 1, createdAt: 1 }); // events waiting to sync to Fabric
-// Never issue coins for the same skill from the same attempt twice, even if
-// the issuing code is retried.
+// Never issue coins for the same skill from the same attempt twice, even on retry.
 walletEventSchema.index(
   { sourceAttempt: 1, skill: 1 },
   { unique: true, partialFilterExpression: { type: "issued", sourceAttempt: { $exists: true } } },
