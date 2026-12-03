@@ -1,6 +1,7 @@
 # Digital Skills Wallet
 
-Students sit assessments that measure seven core skills. Released results become skill coins in a wallet the student owns and can share. Teachers build assessments, mark them and see results. Built for Kanavoogle (IFQ711, Team 01C).
+Students sit assessments that measure seven core skills. Successful results become skill coins in a wallet the student owns and can share. Teachers build assessments, mark them and see results. 
+Built for Kanavoogle (IFQ711, Team 01C).
 
 - `src/`: React front end (Vite, React 19, Tailwind v4)
 - `server/`: Express API, MongoDB models, Fabric client, scripts ([server/README.md](server/README.md))
