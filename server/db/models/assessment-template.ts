@@ -30,10 +30,6 @@ const assignmentSchema = new Schema(
   { _id: false },
 );
 
-/**
- * A teacher-defined assessment linked to a subject. Skills are assessed
- * through normal subject work, not as separate tests.
- */
 const assessmentTemplateSchema = new Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
@@ -56,11 +52,7 @@ const assessmentTemplateSchema = new Schema(
     status: { type: String, enum: TEMPLATE_STATUSES, default: "draft" },
     durationMinutes: { type: Number, required: true, min: 1, max: 300 },
     blueprint: { type: [blueprintRowSchema], default: [] },
-    /**
-     * A fixed paper: these approved items, in this order, for every student.
-     * When this is not empty the engine uses it and ignores `blueprint`.
-     * When it is empty the engine draws questions from the bank using the blueprint.
-     */
+    /** A fixed paper for every student. When set, `blueprint` is ignored. */
     questions: { type: [{ type: Schema.Types.ObjectId, ref: "AssessmentItem" }], default: [] },
     assignments: { type: [assignmentSchema], default: [] },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -101,7 +93,7 @@ assessmentTemplateSchema.pre("validate", function () {
 assessmentTemplateSchema.index({ createdBy: 1, status: 1, updatedAt: -1 });
 assessmentTemplateSchema.index({ subject: 1, status: 1 });
 assessmentTemplateSchema.index({ "assignments.classGroup": 1, status: 1 });
-assessmentTemplateSchema.index({ title: "text", description: "text" }); // "Search templates..."
+assessmentTemplateSchema.index({ title: "text", description: "text" });
 
 export type AssessmentTemplate = InferSchemaType<typeof assessmentTemplateSchema>;
 export type AssessmentTemplateDocument = HydratedDocumentFromSchema<typeof assessmentTemplateSchema>;

@@ -1,5 +1,4 @@
-// Routes behind the teacher screens: Class Results, Assessment Templates and
-// Access Logs. Each returns the same shape as the mock data in its src/pages file.
+// Class Results, Assessment Templates, the question bank and Access Logs.
 import { Router, type Request } from "express";
 import { isValidObjectId, Types } from "mongoose";
 import { DIFFICULTY_LEVELS, MAX_COMPLEXITY, MIN_COMPLEXITY, SKILLS, type SkillKey } from "../db/constants";
@@ -32,7 +31,6 @@ export const teacherRoutes = Router();
 /** Class Results: one of the teacher's classes (admins: any class). */
 teacherRoutes.get("/classes/current/results", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const viewer = currentUser(req);
-  // Teachers see their own classes; admins can open any class.
   const scope = viewer.role === "teacher" ? { teachers: viewer._id, archived: false } : { archived: false };
   const classes = await ClassGroupModel.find(scope, { name: 1 }).sort({ name: 1 }).lean();
   const requested = typeof req.query.classId === "string" ? req.query.classId : undefined;
@@ -61,12 +59,11 @@ teacherRoutes.get("/classes/current/results", requireAuth(), requireRole("teache
       avg,
       trend: mine.length < 2 || Math.abs(latest - before) < 3 ? "flat" : latest > before ? "up" : "down",
       assessments: mine.length,
-      // null = not assessed yet (shown as a dash, not 0)
+      // null means not assessed yet, which the chart shows as a dash rather than 0.
       skills: Object.fromEntries(SKILLS.map((s) => [SKILL_TABLE_KEY[s.key], totals[s.key].assessed ? totals[s.key].percent : null])),
     };
   });
 
-  // Class average by week of release, for the "Progress over time" line.
   const weeks = new Map<number, AssessmentAttemptDocument[]>();
   const firstRelease = attempts[0]?.releasedAt?.getTime() ?? Date.now();
   for (const attempt of attempts) {
@@ -93,7 +90,6 @@ teacherRoutes.get("/classes/current/results", requireAuth(), requireRole("teache
   });
 });
 
-/** Assessment Templates */
 teacherRoutes.get("/templates", requireAuth(), requireRole("teacher", "admin"), async (_req, res) => {
   const templates = await AssessmentTemplateModel.find().sort({ createdAt: 1 });
   const attempts = await AssessmentAttemptModel.find({}, { template: 1, status: 1, startedAt: 1, releasedAt: 1, result: 1 }).lean();
@@ -130,13 +126,10 @@ teacherRoutes.get("/templates", requireAuth(), requireRole("teacher", "admin"), 
   });
 });
 
-// ---------------------------------------------------------------------------
-// Template and question-bank authoring
-// ---------------------------------------------------------------------------
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Turn a Mongoose validation failure into a readable 400. Anything else is rethrown. */
+/** Turns a Mongoose validation failure into a readable 400; rethrows anything else. */
 function rethrow(err: unknown, code: string): never {
   if (err instanceof Error && err.name === "ValidationError") {
     const fields = (err as unknown as { errors?: Record<string, { message: string }> }).errors ?? {};
@@ -164,7 +157,7 @@ async function requireTemplateOwnership(req: Request, template: Awaited<ReturnTy
   }
 }
 
-/** The fields a request may set on a template. Everything else (createdBy, assignments...) is ignored. */
+/** The only template fields a request may set. */
 function templateFields(b: Record<string, any>) {
   return {
     title: b.title,
@@ -238,7 +231,7 @@ async function auditTemplate(req: Request, teacherId: Types.ObjectId, action: st
   });
 }
 
-/** Choices for the template and question forms, so they use the same keys the database accepts. */
+/** Form choices, using the same keys the database accepts. */
 teacherRoutes.get("/templates/options", (_req, res) => {
   res.json({
     skills: SKILLS.map((s) => ({ key: s.key, name: skillName(s.key) })),
@@ -247,7 +240,6 @@ teacherRoutes.get("/templates/options", (_req, res) => {
   });
 });
 
-/** The teacher's classes, for the Launch form. */
 teacherRoutes.get("/classes", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
   const classes = await ClassGroupModel.find({
@@ -263,7 +255,6 @@ teacherRoutes.get("/classes", requireAuth(), requireRole("teacher", "admin"), as
   })));
 });
 
-/** Create a template (as a draft or published). */
 teacherRoutes.post("/templates", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
   const b = (req.body ?? {}) as Record<string, any>;
@@ -291,7 +282,6 @@ teacherRoutes.post("/templates", requireAuth(), requireRole("teacher", "admin"),
   }
 });
 
-/** One template in full, for the Edit form. */
 teacherRoutes.get("/templates/:id", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const t = await findTemplate(String(req.params.id));
   const attempts = await AssessmentAttemptModel.countDocuments({ template: t._id });
@@ -311,10 +301,7 @@ teacherRoutes.get("/templates/:id", requireAuth(), requireRole("teacher", "admin
   });
 });
 
-/**
- * Edit a template. Once students have attempted it, only the title and
- * description can change: the questions and timing must stay as they sat them.
- */
+/** Once students have attempted a template, only its title and description can change. */
 teacherRoutes.put("/templates/:id", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
   const t = await findTemplate(String(req.params.id));
@@ -356,7 +343,7 @@ teacherRoutes.put("/templates/:id", requireAuth(), requireRole("teacher", "admin
   res.json({ id: t._id.toString(), status: t.status });
 });
 
-/** Copy a template as a new draft. Class assignments and attempts are not copied. */
+/** Copies a template as a new draft, without its class assignments or attempts. */
 teacherRoutes.post("/templates/:id/duplicate", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
   const src = await findTemplate(String(req.params.id));
@@ -389,11 +376,7 @@ teacherRoutes.post("/templates/:id/duplicate", requireAuth(), requireRole("teach
   }
 });
 
-/**
- * Launch: assign a published template to one of the teacher's classes with a
- * due date. Refuses if the item bank can't fill the blueprint, so students are
- * never given an assessment that can't be built.
- */
+/** Refuses if the question bank can't fill the paper, so students never get one that can't be built. */
 teacherRoutes.post("/templates/:id/launch", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
   const t = await findTemplate(String(req.params.id));
@@ -433,74 +416,72 @@ teacherRoutes.post("/templates/:id/launch", requireAuth(), requireRole("teacher"
     throw new ApiError(400, "invalid_due_date", "Choose a due date in the future.");
   }
 
-  // Can the item bank fill every blueprint row? Rows for the same skill and complexity share the same pool.
-// Validate manually selected questions, or check that the blueprint can be filled.
-if (t.questions.length > 0) {
-  const selectedQuestions = await AssessmentItemModel.find({
-    _id: { $in: t.questions },
-    status: "approved",
-  });
-
-  const selectedIds = new Set(selectedQuestions.map((item) => item._id.toString()));
-
-  const invalidQuestions = t.questions.some((id) => {
-    const item = selectedQuestions.find(
-      (question) => question._id.toString() === id.toString()
-    );
-
-    return (
-      !selectedIds.has(id.toString()) ||
-      !item ||
-      item.subject.toLowerCase() !== t.subject.toLowerCase() ||
-      !t.skills.includes(item.skill)
-    );
-  });
-
-  if (invalidQuestions) {
-    throw new ApiError(
-      409,
-      "invalid_selected_questions",
-      "One or more selected questions are no longer approved or do not match this template."
-    );
-  }
-} else {
-  // Can the item bank fill every blueprint row?
-  const needed = new Map<string, { skill: SkillKey; complexity: number; count: number }>();
-
-  for (const row of t.blueprint) {
-    const key = `${row.skill}|${row.complexity}`;
-    needed.set(key, {
-      skill: row.skill,
-      complexity: row.complexity,
-      count: (needed.get(key)?.count ?? 0) + row.count,
-    });
-  }
-
-  const shortages: string[] = [];
-
-  for (const row of needed.values()) {
-    const have = await AssessmentItemModel.countDocuments({
+  if (t.questions.length > 0) {
+    const selectedQuestions = await AssessmentItemModel.find({
+      _id: { $in: t.questions },
       status: "approved",
-      subject: t.subject,
-      skill: row.skill,
-      complexity: row.complexity,
     });
 
-    if (have < row.count) {
-      shortages.push(
-        `${skillName(row.skill)} at complexity ${row.complexity} needs ${row.count} approved questions but has ${have}`
+    const selectedIds = new Set(selectedQuestions.map((item) => item._id.toString()));
+
+    const invalidQuestions = t.questions.some((id) => {
+      const item = selectedQuestions.find(
+        (question) => question._id.toString() === id.toString()
+      );
+
+      return (
+        !selectedIds.has(id.toString()) ||
+        !item ||
+        item.subject.toLowerCase() !== t.subject.toLowerCase() ||
+        !t.skills.includes(item.skill)
+      );
+    });
+
+    if (invalidQuestions) {
+      throw new ApiError(
+        409,
+        "invalid_selected_questions",
+        "One or more selected questions are no longer approved or do not match this template."
+      );
+    }
+  } else {
+    // Rows for the same skill and complexity draw from the same pool.
+    const needed = new Map<string, { skill: SkillKey; complexity: number; count: number }>();
+
+    for (const row of t.blueprint) {
+      const key = `${row.skill}|${row.complexity}`;
+      needed.set(key, {
+        skill: row.skill,
+        complexity: row.complexity,
+        count: (needed.get(key)?.count ?? 0) + row.count,
+      });
+    }
+
+    const shortages: string[] = [];
+
+    for (const row of needed.values()) {
+      const have = await AssessmentItemModel.countDocuments({
+        status: "approved",
+        subject: t.subject,
+        skill: row.skill,
+        complexity: row.complexity,
+      });
+
+      if (have < row.count) {
+        shortages.push(
+          `${skillName(row.skill)} at complexity ${row.complexity} needs ${row.count} approved questions but has ${have}`
+        );
+      }
+    }
+
+    if (shortages.length > 0) {
+      throw new ApiError(
+        409,
+        "not_enough_questions",
+        `The question bank can't fill this template: ${shortages.join("; ")}.`
       );
     }
   }
-
-  if (shortages.length > 0) {
-    throw new ApiError(
-      409,
-      "not_enough_questions",
-      `The question bank can't fill this template: ${shortages.join("; ")}.`
-    );
-  }
-}
 
   const existing = t.assignments.find((a) => a.classGroup.equals(classGroup._id));
   if (existing) existing.dueAt = dueAt;
@@ -509,8 +490,6 @@ if (t.questions.length > 0) {
   await auditTemplate(req, teacher._id, "template.launch", `Launched “${t.title}” to ${classGroup.name}`);
   res.json({ ok: true, className: classGroup.name, students: classGroup.students.length });
 });
-
-// ---- Question bank ----
 
 type ItemDoc = InstanceType<typeof AssessmentItemModel>;
 
@@ -533,7 +512,7 @@ function itemJson(item: ItemDoc, used: boolean) {
   };
 }
 
-/** The fields a request may set on a question. */
+/** The only question fields a request may set. */
 function itemFields(b: Record<string, any>) {
   const multipleChoice = b.type === "multiple_choice";
   return {
@@ -559,7 +538,7 @@ function assertMarkable(item: ItemDoc) {
   }
 }
 
-/** How many approved questions exist per skill and complexity for a subject. Used to warn while building a blueprint. */
+/** Approved questions per skill and complexity for a subject, to warn while building a blueprint. */
 teacherRoutes.get("/items/availability", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const subject = String(req.query.subject ?? "").trim();
   if (!subject) return res.json([]);
@@ -570,7 +549,6 @@ teacherRoutes.get("/items/availability", requireAuth(), requireRole("teacher", "
   res.json(rows.map((r) => ({ skill: r._id.skill, complexity: r._id.complexity, count: r.count })));
 });
 
-/** The question bank, newest first, with answers (this is the teacher's view). */
 teacherRoutes.get("/items", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const filter: Record<string, unknown> = {};
   const subject = String(req.query.subject ?? "").trim();
@@ -584,7 +562,6 @@ teacherRoutes.get("/items", requireAuth(), requireRole("teacher", "admin"), asyn
   res.json(items.map((i) => itemJson(i, used.has(i._id.toString()))));
 });
 
-/** Write a question: multiple choice or short response. Saved as a draft, or approved straight away. */
 teacherRoutes.post("/items", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
   const b = (req.body ?? {}) as Record<string, any>;
@@ -606,10 +583,7 @@ teacherRoutes.post("/items", requireAuth(), requireRole("teacher", "admin"), asy
   res.status(201).json(itemJson(item, false));
 });
 
-/**
- * Edit a question. Once it has been used in an attempt, its content is locked
- * (results were marked against it); only its status can change, so it can be retired.
- */
+/** Once a question has been used in an attempt its content is locked, because results were marked against it. */
 teacherRoutes.put("/items/:id", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const teacher = currentUser(req);
 
@@ -640,7 +614,6 @@ teacherRoutes.put("/items/:id", requireAuth(), requireRole("teacher", "admin"), 
     "points",
   ].some((key) => b[key] !== undefined);
 
-  // Update question content only when content fields are supplied.
   if (hasContentChanges) {
     if (used) {
       throw new ApiError(
@@ -650,7 +623,6 @@ teacherRoutes.put("/items/:id", requireAuth(), requireRole("teacher", "admin"), 
       );
     }
 
-    // Reconstruct the existing question, including its nested answer fields.
     const current = {
       subject: item.subject,
       skill: item.skill,
@@ -667,11 +639,9 @@ teacherRoutes.put("/items/:id", requireAuth(), requireRole("teacher", "admin"), 
       points: item.points,
     };
 
-    // Merge the submitted changes with the existing question.
     item.set(itemFields({ ...current, ...b }));
   }
 
-  // Update question status independently of content.
   if (["draft", "approved", "retired"].includes(b.status)) {
     item.status = b.status;
 
@@ -751,10 +721,10 @@ const ACTION_LABELS: Record<string, string> = {
 
 const STATUS_LABELS = { success: "Success", warning: "Warning", denied: "Warning", failure: "Error" } as const;
 
-/** Access & Audit Logs: newest first, with a check of the hash chain. */
+/** Newest first, with a check of the hash chain. */
 teacherRoutes.get("/audit-logs", requireAuth(), async (req, res) => {
-  // Admins see everything. Teachers see their own actions and events about
-  // their students. Students see who accessed their data.
+  // Admins see everything, teachers see their own actions and events about
+  // their students, and students see who accessed their data.
   const viewer = currentUser(req);
   let filter = {};
   if (viewer.role === "teacher") {

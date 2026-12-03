@@ -36,8 +36,7 @@ const SKILL_STYLE: Record<string, { badge: string; color: string }> = Object.fro
 );
 const BADGE_ICON: Record<string, string> = Object.fromEntries(mockAchievements.map((a) => [a.code, a.badge]));
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/students/:walletId/wallet in the same shape.
+// Design preview sample data, same shape as GET /api/me/wallet.
 const mockWallet = {
   student: { name: 'Jordan Smith', grade: 'Grade 11', walletId: 'DSW-2024-JS-1147' },
   stats: { assessments: 15, badges: 7, levelAverage: '3.6' },
@@ -65,7 +64,6 @@ export default function DigitalWallet({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -90,7 +88,6 @@ export default function DigitalWallet({ setPage }: Props) {
         </div>
       </div>
 
-      {/* Wallet hero card */}
       <div className="bg-gradient-to-br from-[#1A1B2E] to-[#252641] rounded-2xl p-6 mb-6 relative overflow-hidden shadow-lg">
         <div className="absolute top-0 right-0 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl"></div>
         <div className="absolute bottom-0 left-1/2 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl"></div>
@@ -154,7 +151,6 @@ export default function DigitalWallet({ setPage }: Props) {
           </ChartCard>
         </div>
 
-        {/* Achievements */}
         <div className="flex flex-col gap-4">
           <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm p-5">
             <h2 className="font-display font-600 text-gray-900 mb-4">Verified Achievements</h2>
@@ -180,7 +176,6 @@ export default function DigitalWallet({ setPage }: Props) {
             </div>
           </div>
 
-          {/* Share card */}
           <div className="bg-orange-50 border border-orange-100 rounded-xl p-5">
             <div className="font-display font-600 text-orange-900 mb-1">Share Your Skills</div>
             <p className="text-xs text-orange-700 font-body mb-4 leading-relaxed">

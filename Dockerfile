@@ -1,8 +1,4 @@
-# The Digital Skills Wallet app: the React front end (built by Vite) and the
-# API server, in one container. MongoDB and Hyperledger Fabric run in their
-# own containers (see deploy/README.md).
-#
-#   docker build -t dsw-app .
+# Front end and API in one image. MongoDB and Fabric run separately (deploy/README.md).
 
 FROM node:22-bookworm-slim AS build
 WORKDIR /app

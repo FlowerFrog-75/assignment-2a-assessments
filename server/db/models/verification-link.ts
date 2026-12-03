@@ -2,10 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { SKILL_KEYS, type SkillKey } from "../constants";
 import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
 
-// Verification codes look like "K7Q2-M9XD-4PLA": 12 random characters from an
-// alphabet without look-alikes (no I, O, 0 or 1), which is 60 random bits.
-// They're short enough to type from a CV, and still impossible to guess
-// before they expire.
+// Codes look like "K7Q2-M9XD-4PLA": 60 random bits, short enough to type from a CV.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols = 5 bits each
 const CODE_LENGTH = 12;
 
@@ -26,14 +23,7 @@ export function hashVerificationToken(code: string): string {
   return createHash("sha256").update(normalizeVerificationCode(code), "utf8").digest("hex");
 }
 
-/**
- * A shareable public verification link that the student controls. It reveals
- * only the skills the student picked (selective disclosure), and the student
- * can revoke it or let it expire.
- *
- * The database stores only a SHA-256 hash of the code, so a leaked database
- * cannot be used to open anyone's links.
- */
+/** Shows only the skills the student picked. Only a hash of the code is stored, so a leaked database opens no links. */
 const verificationLinkSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: "User", required: true },
@@ -59,10 +49,7 @@ export type VerificationLink = InferSchemaType<typeof verificationLinkSchema>;
 export type VerificationLinkDocument = HydratedDocumentFromSchema<typeof verificationLinkSchema>;
 export const VerificationLinkModel = model("VerificationLink", verificationLinkSchema);
 
-/**
- * Creates a link and returns its verification code. The code is shown to the
- * student once and is not stored.
- */
+/** Returns the code, which is shown to the student once and never stored. */
 export async function createVerificationLink(input: {
   student: Types.ObjectId | string;
   disclosedSkills: SkillKey[];
@@ -75,10 +62,7 @@ export async function createVerificationLink(input: {
   return { link, code };
 }
 
-/**
- * Looks up an active (not revoked, not expired) link by its code and records
- * the view. Returns null for unknown, revoked or expired codes.
- */
+/** Records the view. Returns null for unknown, revoked or expired codes. */
 export function resolveVerificationToken(code: string) {
   const now = new Date();
   return VerificationLinkModel.findOneAndUpdate(

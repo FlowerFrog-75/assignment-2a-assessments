@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react';
 
-// Talks to the API server in server/ (MongoDB + Hyperledger Fabric).
-//
-// Production: screens show only real data. While it loads they show a
-// spinner, and if the server can't be reached they say so.
-//
-// Design preview (development only): when the API isn't running, as in the
-// Figma Make preview, the login screen offers a "design preview" that shows
-// each screen's built-in sample data, labelled "Demo data".
+// Sample data is only shown in the development design preview, never in production builds.
 
 /** Empty means "same server as the app" (Vite proxies /api to the API in development). */
 const API_BASE: string = import.meta.env.VITE_API_URL ?? '';
@@ -19,14 +12,14 @@ export interface ApiError {
   status: number;
   code: string;
   message: string;
+  /** Any other fields in the error response, e.g. `jobId` with `ai_busy`. */
+  details?: Record<string, unknown>;
 }
 
 export type ApiResult<T> =
   | { kind: 'ok'; data: T }
   | { kind: 'offline'; reason: string }
   | { kind: 'error'; error: ApiError };
-
-// ---------------------------------------------------------------- preview
 
 let previewMode = false;
 
@@ -39,16 +32,12 @@ export function isPreviewMode() {
   return previewMode;
 }
 
-// ------------------------------------------------------- signed-out hook
-
 let onUnauthorized: (() => void) | null = null;
 
 /** The auth provider registers this so an expired session returns to the sign-in screen. */
 export function setUnauthorizedHandler(handler: (() => void) | null) {
   onUnauthorized = handler;
 }
-
-// --------------------------------------------------------------- requests
 
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<ApiResult<T>> {
   try {
@@ -70,7 +59,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     if (response.ok) return { kind: 'ok', data: json as T };
     if (response.status === 503) return { kind: 'offline', reason: json.message ?? 'The database is not reachable' };
     if (response.status === 401 && !path.startsWith('/auth/')) onUnauthorized?.();
-    return { kind: 'error', error: { status: response.status, code: json.error ?? 'error', message: json.message ?? 'Request failed' } };
+    return { kind: 'error', error: { status: response.status, code: json.error ?? 'error', message: json.message ?? 'Request failed', details: json } };
   } catch {
     return { kind: 'offline', reason: 'The server is not reachable' };
   }
@@ -87,6 +76,7 @@ export class ApiRequestError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -113,11 +103,7 @@ export async function apiSend<T = { ok: true }>(
     );
   }
 
-  throw new ApiRequestError(
-    result.error.status,
-    result.error.code,
-    result.error.message,
-  );
+  throw new ApiRequestError(result.error.status, result.error.code, result.error.message, result.error.details);
 }
 /** Send a JSON body to /api/<path>. Never throws, same result shape as apiGet. */
 async function apiSendResult<T>(
@@ -205,13 +191,11 @@ export function useApiData<T>(path: string | null, fallback: T): ApiData<T> {
   return { ...state, reload: () => setAttempt((n) => n + 1) };
 }
 
-// ------------------------------------------- selections between screens
-
 function remember(key: string, value: string) {
   try {
     sessionStorage.setItem(key, value);
   } catch {
-    // storage unavailable (e.g. private mode)
+    // Storage unavailable (private mode).
   }
 }
 

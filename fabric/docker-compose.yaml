@@ -1,7 +1,4 @@
-# Hyperledger Fabric 2.5 network for the Digital Skills Wallet.
-# Start it with `pnpm fabric:up` (fabric/network.sh), not directly: the
-# script generates the certificates, creates the channel and deploys the
-# chaincode first.
+# Start with `pnpm fabric:up`, not directly: it generates certificates, the channel and chaincode first.
 #
 #   orderer.dsw.example           Raft ordering service (orders transactions into blocks)
 #   peer0.school.dsw.example      the school's peer (holds a copy of the ledger)
@@ -20,8 +17,7 @@ x-peer-env: &peer-env
   CORE_PEER_TLS_KEY_FILE: /etc/hyperledger/fabric/tls/server.key
   CORE_PEER_TLS_ROOTCERT_FILE: /etc/hyperledger/fabric/tls/ca.crt
   CORE_PEER_PROFILE_ENABLED: "false"
-  # Chaincode runs as its own service (see skillcoin-* below), so peers never
-  # need access to the Docker socket.
+  # Chaincode runs as its own service, so peers never need the Docker socket.
   CORE_VM_ENDPOINT: ""
   CORE_OPERATIONS_LISTENADDRESS: 0.0.0.0:9443
   CORE_METRICS_PROVIDER: prometheus
@@ -43,8 +39,7 @@ services:
       ORDERER_GENERAL_CLUSTER_CLIENTCERTIFICATE: /var/hyperledger/orderer/tls/server.crt
       ORDERER_GENERAL_CLUSTER_CLIENTPRIVATEKEY: /var/hyperledger/orderer/tls/server.key
       ORDERER_GENERAL_CLUSTER_ROOTCAS: "[/var/hyperledger/orderer/tls/ca.crt]"
-      # Channels are created with the channel participation API (osnadmin),
-      # not a system channel.
+      # Channel participation API (osnadmin), no system channel.
       ORDERER_GENERAL_BOOTSTRAPMETHOD: none
       ORDERER_CHANNELPARTICIPATION_ENABLED: "true"
       ORDERER_ADMIN_LISTENADDRESS: 0.0.0.0:7053
@@ -77,7 +72,7 @@ services:
       - ./organizations/peerOrganizations/school.dsw.example/peers/peer0.school.dsw.example/tls:/etc/hyperledger/fabric/tls:ro
       - peer0-school-data:/var/hyperledger/production
     ports:
-      # The web app connects here (Fabric Gateway). Localhost only by default.
+      # The app's Fabric Gateway connection. Localhost only.
       - "${FABRIC_BIND_IP:-127.0.0.1}:7051:7051"
     depends_on: [orderer.dsw.example]
     networks: [fabric]
@@ -102,9 +97,8 @@ services:
     depends_on: [orderer.dsw.example]
     networks: [fabric]
 
-  # Each organisation runs its own copy of the chaincode, so neither depends
-  # on code the other controls. The package IDs are written to fabric/.env by
-  # network.sh when the chaincode is installed.
+  # Each organisation runs its own copy, so neither depends on code the other controls.
+  # network.sh writes the package IDs to fabric/.env.
   skillcoin-school:
     build: ./chaincode/skillcoin
     image: dsw/skillcoin-chaincode:1.0

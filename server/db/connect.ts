@@ -6,20 +6,11 @@ type ConnectionCache = {
   promise: Promise<typeof mongoose> | null;
 };
 
-// Keep the connection on globalThis so Next.js dev hot reloads reuse one
-// connection pool instead of opening a new one on every file change.
+// One connection pool per process, shared by every caller.
 const globalCache = globalThis as typeof globalThis & { _mongooseCache?: ConnectionCache };
 const cache = (globalCache._mongooseCache ??= { conn: null, promise: null });
 
-/**
- * Connects to the MongoDB server in MONGODB_URI, or returns the existing
- * connection. Call it at the top of any server code that touches the database:
- *
- *   await connectToDatabase();
- *   const user = await UserModel.findOne({ email });
- *
- * `overrides` only take effect on the first call (when the pool is created).
- */
+/** Connects to MONGODB_URI, or returns the existing connection. `overrides` only apply on the first call. */
 export async function connectToDatabase(overrides: ConnectOptions = {}): Promise<typeof mongoose> {
   if (cache.conn) return cache.conn;
 
@@ -34,17 +25,16 @@ export async function connectToDatabase(overrides: ConnectOptions = {}): Promise
     cache.promise = mongoose
       .connect(uri, {
         appName: "digital-skills-wallet",
-        // Fail fast if the server is unreachable instead of queueing queries.
+        // Fail fast when the database is down instead of queueing queries.
         bufferCommands: false,
         serverSelectionTimeoutMS: 5_000,
         maxPoolSize: Number(process.env.MONGODB_MAX_POOL_SIZE ?? 10),
-        // Build indexes automatically in development only. In production,
-        // run `pnpm db:indexes` during deployment instead.
+        // Production creates indexes once at start-up instead (server/index.ts).
         autoIndex: process.env.NODE_ENV !== "production",
         ...overrides,
       })
       .catch((error: unknown) => {
-        cache.promise = null; // let the next call retry
+        cache.promise = null;
         throw error;
       });
   }

@@ -55,7 +55,7 @@ const sample: List = {
 };
 
 function MarkingPanel({ id, onClose, onSaved }: { id: string; onClose: () => void; onSaved: () => void }) {
-  const sub = useApiData<Submission | null>(`/marking/${id}`, null);
+  const sub = useApiData<Submission | null>(`/teaching/marking/${id}`, null);
   const [marks, setMarks] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState('');
   const ai = useAiStatus();
@@ -69,7 +69,7 @@ function MarkingPanel({ id, onClose, onSaved }: { id: string; onClose: () => voi
     setAiBusy('marks');
     setAiError(null);
     try {
-      const result = await apiSend<{ suggestions: { itemId: string; points: number; rationale: string; confidence: string }[] }>('POST', `/marking/${id}/ai-suggest`);
+      const result = await apiSend<{ suggestions: { itemId: string; points: number; rationale: string; confidence: string }[] }>('POST', `/teaching/marking/${id}/ai-suggest`);
       const byId = Object.fromEntries(result.suggestions.map((x) => [x.itemId, x]));
       setAiMarks(byId);
       // Fill only the marks the teacher hasn't entered yet; they can change any of them.
@@ -89,7 +89,7 @@ function MarkingPanel({ id, onClose, onSaved }: { id: string; onClose: () => voi
     setAiBusy('feedback');
     setAiError(null);
     try {
-      const result = await apiSend<{ feedback: string }>('POST', `/marking/${id}/ai-feedback`);
+      const result = await apiSend<{ feedback: string }>('POST', `/teaching/marking/${id}/ai-feedback`);
       setAiFeedback(result.feedback);
       setFeedback((current) => (current.trim() ? current : result.feedback));
     } catch (err) {
@@ -116,10 +116,10 @@ function MarkingPanel({ id, onClose, onSaved }: { id: string; onClose: () => voi
     setBusy(true);
     setNotice(null);
     try {
-      const saved = await apiSend<{ status: string }>('POST', `/marking/${d.id}`, { marks: Object.fromEntries(Object.entries(marks).filter(([, v]) => v !== '')), feedback });
+      const saved = await apiSend<{ status: string }>('POST', `/teaching/marking/${d.id}`, { marks: Object.fromEntries(Object.entries(marks).filter(([, v]) => v !== '')), feedback });
       if (release) {
         if (saved.status !== 'marked') throw new ApiRequestError(400, 'incomplete', 'Mark every written answer before releasing.');
-        await apiSend('POST', '/marking/release', { ids: [d.id] });
+        await apiSend('POST', '/teaching/marking/release', { ids: [d.id] });
       }
       onSaved();
       if (release) onClose();
@@ -154,6 +154,7 @@ function MarkingPanel({ id, onClose, onSaved }: { id: string; onClose: () => voi
           <span title={aiBlocked ?? undefined}>
             <Button variant="secondary" busy={aiBusy === 'feedback'} disabled={Boolean(aiBlocked) || aiBusy !== null} onClick={() => suggestFeedback(d.id)}>✦ Draft feedback with AI</Button>
           </span>
+          {ai.ready && aiBlocked && <span className="w-full text-[11px] text-gray-500 font-body">{aiBlocked}</span>}
           {ai.ready && ai.data.mode === 'offline' && <span className="w-full text-[11px] text-amber-800 font-body">Offline demo: suggestions come from a scripted stand-in, not a real AI model.</span>}
         </div>
       )}
@@ -234,7 +235,7 @@ function MarkingPanel({ id, onClose, onSaved }: { id: string; onClose: () => voi
 }
 
 export default function Marking(_: Props) {
-  const list = useApiData('/marking', sample);
+  const list = useApiData('/teaching/marking', sample);
   const [tab, setTab] = useState<Row['status']>('submitted');
   const [open, setOpen] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -249,7 +250,7 @@ export default function Marking(_: Props) {
     setBusy(true);
     setNotice(null);
     try {
-      const result = await apiSend<{ released: number; coins: number }>('POST', '/marking/release', { ids });
+      const result = await apiSend<{ released: number; coins: number }>('POST', '/teaching/marking/release', { ids });
       setNotice({ tone: 'green', text: `${result.released} result${result.released === 1 ? '' : 's'} released. ${result.coins} skill coins issued and being written to the blockchain.` });
       setSelected(new Set());
       list.reload();

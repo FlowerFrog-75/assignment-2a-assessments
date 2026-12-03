@@ -104,7 +104,7 @@ export default function QuestionBankModal({ options, live, demoItems, onDemoItem
   function saved(record: ItemRecord | null) {
     setEditing(null);
     if (record) {
-      // demo mode
+      // Design preview: no server.
       onDemoItemsChange(demoItems.some((i) => i.id === record.id) ? demoItems.map((i) => (i.id === record.id ? record : i)) : [record, ...demoItems]);
     } else setReloadKey((k) => k + 1);
   }

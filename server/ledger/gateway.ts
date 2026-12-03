@@ -6,8 +6,7 @@ import { ledgerChaincode, ledgerChannel, orgConnectionProfile, type LedgerOrg } 
 
 type Connection = { client: grpc.Client; gateway: Gateway };
 
-// One gRPC connection per organisation, kept on globalThis so Next.js hot
-// reloads reuse it.
+// One gRPC connection per organisation.
 const cache = globalThis as typeof globalThis & { _fabricConnections?: Map<LedgerOrg, Promise<Connection>> };
 const connections = (cache._fabricConnections ??= new Map());
 
@@ -23,9 +22,8 @@ async function openConnection(org: LedgerOrg): Promise<Connection> {
     );
   });
 
-  // The app only ever talks to its own organisation's peer. That peer's
-  // Fabric Gateway collects the endorsements needed from the other
-  // organisation and sends the transaction to the orderer.
+  // The app only talks to its own peer, whose gateway collects the other
+  // organisation's endorsement and sends the transaction to the orderer.
   const client = new grpc.Client(profile.peerEndpoint, grpc.credentials.createSsl(tlsRootCert), {
     "grpc.ssl_target_name_override": profile.peerHostAlias,
   });
@@ -47,7 +45,7 @@ function getConnection(org: LedgerOrg): Promise<Connection> {
   if (!connection) {
     connection = openConnection(org);
     connections.set(org, connection);
-    connection.catch(() => connections.delete(org)); // retry on the next call
+    connection.catch(() => connections.delete(org));
   }
   return connection;
 }
@@ -70,10 +68,7 @@ export async function closeLedgerConnections(): Promise<void> {
   connections.clear();
 }
 
-/**
- * Turns a Fabric error into one readable sentence. For a rejected
- * transaction, that is the chaincode's own message (e.g. "Access denied...").
- */
+/** One readable sentence; for a rejected transaction, the chaincode's own message. */
 export function describeLedgerError(error: unknown): string {
   const err = error as { code?: number; details?: { message: string }[]; message?: string };
   const messages = [...new Set((err.details ?? []).map((d) => d.message.replace(/^chaincode response \d+, /, "")))];

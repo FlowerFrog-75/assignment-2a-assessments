@@ -70,12 +70,9 @@ function isDuplicateKeyError(error: unknown): boolean {
 }
 
 /**
- * Hash-chained, append-only log of security-relevant events: logins, data
- * access, admin actions and coin issuance. Each entry stores the hash of the
- * entry before it, so editing or removing any entry in the middle breaks the
- * chain. verifyAuditChain() detects that.
- *
- * Always write entries with appendAuditLog(), never with AuditLogModel.create().
+ * Hash-chained and append-only: each entry stores the previous entry's hash,
+ * so editing or removing one breaks the chain. Write entries only with
+ * appendAuditLog(), never AuditLogModel.create().
  */
 const auditLogSchema = new Schema(
   {
@@ -112,11 +109,7 @@ export const AuditLogModel = model("AuditLog", auditLogSchema);
 
 const queueHolder = globalThis as typeof globalThis & { _auditAppendQueue?: Promise<unknown> };
 
-/**
- * Appends an entry to the end of the chain. Safe to call concurrently:
- * appends from this Node.js process run one at a time, and if another process
- * takes the next sequence number first, the append retries.
- */
+/** Safe to call concurrently: appends in this process run one at a time, and a clash with another process retries. */
 export function appendAuditLog(input: AuditEntryInput): Promise<AuditLogDocument> {
   const run = (queueHolder._auditAppendQueue ?? Promise.resolve()).then(() => appendWithRetry(input));
   queueHolder._auditAppendQueue = run.catch(() => undefined); // one failure must not block later appends
@@ -133,25 +126,19 @@ async function appendWithRetry(input: AuditEntryInput): Promise<AuditLogDocument
       at: new Date(),
       prevHash: last?.hash ?? AUDIT_GENESIS_HASH,
     });
-    // Hash the casted document (after trimming and defaults) so the hash
-    // matches exactly what gets stored.
+    // Hash the cast document (after trimming and defaults) so it matches what's stored.
     entry.hash = computeAuditHash(entry.toObject());
     try {
       return await entry.save();
     } catch (error) {
       if (!isDuplicateKeyError(error) || attempt === maxAttempts) throw error;
-      // Another process took this sequence number. Back off a random amount, then retry.
       await new Promise((resolve) => setTimeout(resolve, Math.random() * 25 * attempt));
     }
   }
   throw new Error("unreachable");
 }
 
-/**
- * Walks the whole chain and checks sequence numbers, links and hashes.
- * Removing entries from the END of the log cannot be detected this way.
- * Periodically anchoring the latest hash on the Fabric ledger closes that gap.
- */
+/** Checks sequence numbers, links and hashes. It can't detect entries removed from the end. */
 export async function verifyAuditChain(): Promise<ChainVerification> {
   let expectedSeq = 1;
   let expectedPrevHash = AUDIT_GENESIS_HASH;

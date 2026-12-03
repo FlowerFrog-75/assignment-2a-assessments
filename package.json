@@ -26,7 +26,8 @@
     "fabric:status": "bash fabric/network.sh status",
     "fabric:clean": "bash fabric/network.sh clean",
     "ledger:sync": "tsx server/scripts/ledger-sync.ts",
-    "ledger:verify": "tsx server/scripts/ledger-verify.ts"
+    "ledger:verify": "tsx server/scripts/ledger-verify.ts",
+    "ai:smoke": "tsx server/scripts/ai-smoke.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",

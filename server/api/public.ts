@@ -1,5 +1,5 @@
-// Health check and Public Verification. The verification route needs no login:
-// anyone holding a student's code can check the skills that student chose to share.
+// Health check, and public verification: anyone with a student's code can
+// check the skills that student chose to share.
 import { Router } from "express";
 import type { Types } from "mongoose";
 import mongoose from "../db/mongoose";
@@ -19,6 +19,7 @@ import { computeEvidenceHash, describeLedgerError, getChainInfo, getLedgerWallet
 import { rateLimit } from "../auth/rate-limit";
 import { ApiError, releasedAttempts, skillTotals } from "./data";
 import { formatDate, skillLevel } from "./format";
+import { aiMode } from "../ai/provider";
 
 export const healthRoutes = Router();
 export const publicRoutes = Router();
@@ -35,14 +36,13 @@ healthRoutes.get("/health", async (_req, res) => {
   const fabric = await getChainInfo()
     .then((info) => ({ ok: true, blocks: info.height }))
     .catch((error) => ({ ok: false, message: describeLedgerError(error) }));
-  res.status(mongo.ok ? 200 : 503).json({ status: mongo.ok && fabric.ok ? "ok" : mongo.ok ? "degraded" : "error", mongo, fabric });
+  res.status(mongo.ok ? 200 : 503).json({ status: mongo.ok && fabric.ok ? "ok" : mongo.ok ? "degraded" : "error", mongo, fabric, ai: { mode: aiMode() } });
 });
 
 /**
- * GET /api/verify/:code: Public Verification.
- * Shows only the skills the student chose to disclose, and checks them
- * against the blockchain: balances must match the ledger, every coin must be
- * on it, and each assessment result must still match its fingerprint there.
+ * GET /api/verify/:code. Shows only the skills the student chose to share, and
+ * checks them against the ledger: balances match, every coin is on it, and each
+ * result still matches its fingerprint there.
  */
 publicRoutes.get("/verify/:code", rateLimit("verify", 300, 10 * 60_000), async (req, res) => {
   const link = await resolveVerificationToken(String(req.params.code));

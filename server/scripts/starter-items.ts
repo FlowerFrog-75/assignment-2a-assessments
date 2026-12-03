@@ -1,11 +1,5 @@
-// Loads a starter question bank: 28 questions (four per skill) for the subject
-// "General Capabilities", suitable for Years 7 to 12. They arrive as
-// "pending review": a teacher must read and approve each one in the web app
-// (Question Bank screen) before it can appear on a paper.
-//
-//   pnpm db:starter-items
-//
-// Safe to run more than once: questions already in the bank are skipped.
+// pnpm db:starter-items: 28 "General Capabilities" questions, pending teacher
+// approval. Questions already in the bank are skipped.
 import "./load-env";
 import type { SkillKey } from "../db/constants";
 import { connectToDatabase, disconnectFromDatabase } from "../db/connect";

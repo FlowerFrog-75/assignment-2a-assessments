@@ -16,10 +16,9 @@ import { teachingRoutes } from "./teaching";
 /** Everything under /api. Responses are always JSON, errors included. */
 export const apiRouter = Router();
 
-// Health reports on the database itself, so it runs before the check below.
+// Before the database check, because health reports on the database itself.
 apiRouter.use(healthRoutes);
 
-// Every other route needs MongoDB. Answer 503 straight away if it's down.
 apiRouter.use(async (_req, res, next) => {
   try {
     await connectToDatabase();
@@ -30,9 +29,8 @@ apiRouter.use(async (_req, res, next) => {
   }
 });
 
-// Cross-site request forgery: browsers won't let another website add a custom
-// header to a request without a CORS preflight (which this server never
-// approves), so requiring one on every change blocks forged form posts.
+// CSRF: another site can't add a custom header without a CORS preflight, which
+// this server never approves, so requiring one blocks forged form posts.
 const requireAppHeader: RequestHandler = (req, _res, next) => {
   if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return next();
   if (req.get("x-requested-with") !== "dsw") return next(new ApiError(403, "csrf", "Request blocked. Reload the page and try again."));
@@ -58,10 +56,9 @@ apiRouter.use((_req, res) => {
 
 export const apiErrorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ApiError) {
-    res.status(error.status).json({ error: error.code, message: error.message });
+    res.status(error.status).json({ ...error.extra, error: error.code, message: error.message });
     return;
   }
-  // Mongoose validation and bad IDs are the caller's mistake, not ours.
   if (error?.name === "ValidationError") {
     const first = Object.values(error.errors ?? {})[0] as { message?: string } | undefined;
     res.status(400).json({ error: "invalid", message: first?.message ?? "Some details aren't valid" });

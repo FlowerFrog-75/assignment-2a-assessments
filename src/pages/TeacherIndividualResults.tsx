@@ -38,8 +38,7 @@ const mockStudent = {
   ],
 };
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/students/:walletId/profile in the same shape.
+// Design preview sample data, same shape as GET /api/students/:walletId/profile.
 const mockProfile = { student: mockStudent };
 
 export default function TeacherIndividualResults({ setPage }: Props) {
@@ -111,7 +110,6 @@ export default function TeacherIndividualResults({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div className="flex items-center gap-4">
           <button
@@ -141,7 +139,6 @@ export default function TeacherIndividualResults({ setPage }: Props) {
         </div>
       </div>
 
-      {/* Student card */}
       <div className="bg-white rounded-2xl border border-[#E8EAF0] shadow-sm p-5 mb-5 flex items-center gap-6">
         <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-xl font-bold text-white shadow-sm">
           {student.avatar}
@@ -163,7 +160,6 @@ export default function TeacherIndividualResults({ setPage }: Props) {
       </div>
 
       <div className="grid grid-cols-3 gap-5">
-        {/* Left: Assessment list */}
         <div className="flex flex-col gap-5">
           <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm">
             <div className="px-5 py-4 border-b border-[#F0F2F7]">
@@ -190,7 +186,6 @@ export default function TeacherIndividualResults({ setPage }: Props) {
             </div>
           </div>
 
-          {/* Teacher notes */}
           <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm">
             <div className="px-5 py-4 border-b border-[#F0F2F7] flex items-center justify-between">
               <h2 className="font-display font-600 text-gray-900">Teacher Notes</h2>
@@ -222,7 +217,6 @@ export default function TeacherIndividualResults({ setPage }: Props) {
           </div>
         </div>
 
-        {/* Right: analysis */}
         <div className="col-span-2 flex flex-col gap-5">
           <ChartCard
             title={comparisonFinding(bulletRows, `${firstName} is above`) ?? skillFinding(bulletRows)}

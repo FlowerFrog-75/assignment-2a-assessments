@@ -22,7 +22,6 @@ export default function Sidebar({ currentPage, setPage }: SidebarProps) {
 
   return (
     <aside className="flex flex-col w-64 min-h-screen bg-[#1A1B2E] text-white fixed left-0 top-0 bottom-0 z-20">
-      {/* Logo */}
       <div className="px-6 py-5 border-b border-white/10">
         <div className="flex items-center gap-3">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center text-sm font-bold">W</div>
@@ -33,7 +32,6 @@ export default function Sidebar({ currentPage, setPage }: SidebarProps) {
         </div>
       </div>
 
-      {/* Nav */}
       <nav className="flex-1 overflow-y-auto py-4 scrollbar-hidden">
         {ORDER.map((section, index) => {
           const items = entries.filter(([, info]) => info.section === section);
@@ -67,7 +65,6 @@ export default function Sidebar({ currentPage, setPage }: SidebarProps) {
         })}
       </nav>
 
-      {/* User footer */}
       <div className="px-4 py-4 border-t border-white/10">
         <div className="flex items-center gap-3">
           <button onClick={() => setPage('account')} className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-400 to-pink-400 flex items-center justify-center text-xs font-bold text-white" title="My account">

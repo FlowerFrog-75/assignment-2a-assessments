@@ -1,6 +1,6 @@
 import { Context, Contract, Info, Transaction } from "fabric-contract-api";
 
-/** The seven core skills. Must match lib/db/constants.ts in the web app. */
+/** Must match SKILL_KEYS in server/db/constants.ts. */
 export const SKILLS = [
   "analytical-thinking",
   "research",
@@ -12,10 +12,7 @@ export const SKILLS = [
 ] as const;
 export type Skill = (typeof SKILLS)[number];
 
-/**
- * Organisations allowed to issue and revoke coins. Each school joining the
- * network would be added here (or, later, to an on-chain issuer registry).
- */
+/** Organisations allowed to issue and revoke coins. A new school joining the network goes here. */
 const ISSUER_MSPS = ["SchoolMSP"];
 
 /** One immutable entry on the ledger. Revoking adds a new entry. */
@@ -38,7 +35,6 @@ export interface CoinEvent {
   timestamp: string;
 }
 
-// Ledger keys
 const EVENT = "event"; // event | eventId                 -> CoinEvent
 const WALLET_INDEX = "wallet~event"; // walletId | eventId -> marker (lists a wallet's events)
 const EVIDENCE_INDEX = "evidence~skill"; // hash | skill   -> eventId (stops double issuing)
@@ -77,11 +73,7 @@ export class SkillCoinContract extends Contract {
     super("SkillCoinContract");
   }
 
-  /**
-   * Records coins earned from an assessment. Only issuer organisations may
-   * call it. Each event ID, and each (assessment evidence, skill) pair, can
-   * be recorded only once.
-   */
+  /** Issuer organisations only. Each event ID, and each (evidence, skill) pair, can be recorded once. */
   @Transaction()
   async IssueCoins(
     ctx: Context,
@@ -197,11 +189,7 @@ export class SkillCoinContract extends Contract {
     return stableStringify(history);
   }
 
-  /**
-   * Checks an assessment result held off-chain (in MongoDB) against the hash
-   * recorded when the coins were issued. A mismatch means the result changed
-   * after it was recorded.
-   */
+  /** Compares an off-chain result's hash with the one recorded at issue. A mismatch means it changed since. */
   @Transaction(false)
   async VerifyEvidence(ctx: Context, eventId: string, evidenceHash: string): Promise<string> {
     const event = await this.readEvent(ctx, eventId);
@@ -214,8 +202,6 @@ export class SkillCoinContract extends Contract {
       timestamp: event.timestamp,
     });
   }
-
-  // --- helpers -------------------------------------------------------------
 
   private requireIssuer(ctx: Context): CoinEvent["issuer"] {
     const mspId = ctx.clientIdentity.getMSPID();

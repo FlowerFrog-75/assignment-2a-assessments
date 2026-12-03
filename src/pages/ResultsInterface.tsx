@@ -28,8 +28,7 @@ const questionBreakdown = [
   { q: 'Q8', score: 5, max: 10 },
 ];
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/students/:walletId/results/latest in the same shape.
+// Design preview sample data, same shape as GET /api/me/results/latest.
 const mockResult = {
   title: 'Critical Thinking in Data Interpretation',
   subtitle: 'Completed October 16, 2024 · Science · Grade 11',
@@ -73,7 +72,6 @@ export default function ResultsInterface({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -109,7 +107,6 @@ export default function ResultsInterface({ setPage }: Props) {
       </div>
 
 
-      {/* Headline numbers */}
       <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm p-6 mb-5">
         <div className="flex flex-wrap items-center gap-x-10 gap-y-6">
           <div className="relative w-28 h-28 flex-shrink-0" role="img" aria-label={`Score ${totalScore}%, ${levelOf(totalScore)}`}>

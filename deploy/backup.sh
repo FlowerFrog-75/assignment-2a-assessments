@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# Nightly backup of everything needed to rebuild the server:
-#   - the MongoDB database (mongodump archive)
-#   - the Fabric certificates and keys (fabric/organizations)
-#   - the Fabric ledger data (peer and orderer volumes)
-#   - deploy/.env (contains APP_SECRET)
-# Keeps the last 14 days. Copy the backup folder off the server too (e.g. rsync to another site).
-#
-#   ./deploy/backup.sh /srv/dsw-backups
-#   cron: 30 2 * * * /opt/dsw/deploy/backup.sh /srv/dsw-backups >> /var/log/dsw-backup.log 2>&1
+# ./deploy/backup.sh /srv/dsw-backups
+# MongoDB, Fabric keys and ledger volumes, and deploy/.env. Keeps 14 days; copy it off the server too.
 set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +14,7 @@ umask 077
 tar -czf "$dir/fabric-organizations.tar.gz" -C "$repo/fabric" organizations
 [ -f "$repo/deploy/.env" ] && cp "$repo/deploy/.env" "$dir/deploy.env"
 
-# Ledger volumes (a few seconds' snapshot; the ledger can also be rebuilt with `pnpm ledger:sync --resync`).
+# The ledger can also be rebuilt with `pnpm ledger:sync --resync`.
 for volume in $(docker volume ls --format '{{.Name}}' | grep '^dsw-fabric_'); do
   docker run --rm -v "$volume:/data:ro" -v "$dir:/backup" alpine tar -czf "/backup/$volume.tar.gz" -C /data .
 done

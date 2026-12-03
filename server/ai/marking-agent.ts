@@ -1,14 +1,9 @@
-// AI help for marking: suggested marks for written answers, and a draft of
-// the feedback comment. Suggestions only: the teacher accepts or changes them,
-// and nothing is saved until they click Save or Release.
-//
-// Privacy: the AI sees the question, marking guide, model answer and the
-// answer text. Never the student's name, email or wallet ID. Schools turn this
-// on in School Settings (aiMarkingEnabled).
+// Suggested marks and feedback drafts. Nothing here is saved: the teacher
+// decides. The AI sees questions and answer text only, never who wrote them.
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { offlineFeedback, offlineMarks } from "./offline";
-import { AiError, aiModel, checkStop, claudeClient, FALLBACK } from "./provider";
+import { AiError, aiModel, checkStop, claudeClient, fallbackFor } from "./provider";
 import type { ClaudeClient } from "./item-agent";
 
 export type MarkInput = { itemId: string; skill: string; prompt: string; modelAnswer: string; rubric: string; maxPoints: number; answer: string };
@@ -49,7 +44,7 @@ export async function suggestMarks(questions: MarkInput[], mode: "claude" | "off
   const response = await (client ?? claudeClient()).beta.messages.parse({
     model: aiModel(),
     max_tokens: 16000,
-    ...FALLBACK,
+    ...fallbackFor(aiModel()),
     system: MARKING_SYSTEM,
     messages: [{ role: "user", content }],
     output_config: { format: betaZodOutputFormat(MarksSchema), effort: "medium" },
@@ -84,7 +79,7 @@ export async function draftFeedback(input: FeedbackInput, mode: "claude" | "offl
   const response = await (client ?? claudeClient()).beta.messages.parse({
     model: aiModel(),
     max_tokens: 4000,
-    ...FALLBACK,
+    ...fallbackFor(aiModel()),
     system: FEEDBACK_SYSTEM,
     messages: [{ role: "user", content }],
     output_config: { format: betaZodOutputFormat(z.object({ feedback: z.string() })), effort: "low" },

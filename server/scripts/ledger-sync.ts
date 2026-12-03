@@ -1,7 +1,5 @@
-// Writes pending skill-coin events from MongoDB to the Fabric ledger.
-//
-//   pnpm ledger:sync               # pending and failed events only
-//   pnpm ledger:sync --resync   # every event (after `pnpm fabric:clean`)
+// pnpm ledger:sync             pending and failed events
+// pnpm ledger:sync --resync    every event, after `pnpm fabric:clean`
 import "./load-env";
 import { connectToDatabase, disconnectFromDatabase } from "../db/connect";
 import { closeLedgerConnections } from "../ledger/gateway";

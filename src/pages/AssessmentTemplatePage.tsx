@@ -102,15 +102,13 @@ const skillColor = [
   'bg-indigo-50 text-indigo-700',
 ];
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/templates in the same shape.
+// Design preview sample data, same shape as GET /api/templates.
 const mockLibrary = {
   stats: { total: 24, drafts: 3, active: 8, inProgress: 3, completions: 1247, completionsThisWeek: 142, averageScore: 71 },
   templates,
 };
 
-// Demo choices for the New Template form, used when the API isn't running.
-// The live version comes from GET /api/templates/options.
+// Same shape as GET /api/templates/options.
 const mockOptions: TemplateOptions = {
   skills: [
     'Critical Thinking',
@@ -259,7 +257,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -288,7 +285,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
         </div>
       )}
 
-      {/* Stats row */}
       <div className="grid grid-cols-4 gap-4 mb-6">
         {[
           { label: 'Total Templates', value: String(stats.total), icon: '📋', change: `${stats.drafts} in draft` },
@@ -307,7 +303,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
         ))}
       </div>
 
-      {/* Filters */}
       <div className="flex items-center gap-3 mb-4">
         <div className="relative flex-1 max-w-xs">
           <svg width="15" height="15" className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -339,7 +334,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
         </div>
       )}
 
-      {/* Template grid */}
       <div className="grid grid-cols-2 gap-4">
         {filtered.map((t) => (
           <div
@@ -368,7 +362,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
               </div>
             </div>
 
-            {/* Skills */}
             <div className="flex flex-wrap gap-1.5 mb-4">
               {t.skills.map((s, i) => (
                 <span key={s} className={`text-xs px-2 py-0.5 rounded-full font-body ${skillColor[i % skillColor.length]}`}>
@@ -377,7 +370,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
               ))}
             </div>
 
-            {/* Meta */}
             <div className="flex items-center gap-4 text-xs text-gray-400 font-body mb-4 border-t border-[#F0F2F7] pt-3">
               <span className="flex items-center gap-1">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -391,7 +383,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
               <span className="ml-auto">Last used: {t.lastUsed}</span>
             </div>
 
-            {/* Actions */}
             <div className="flex items-center gap-2">
               <button
                 onClick={(e) => { e.stopPropagation(); open(t.id); }}

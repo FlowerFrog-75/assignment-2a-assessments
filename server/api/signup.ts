@@ -1,12 +1,6 @@
-// Self sign-up with join codes, and first-time setup of a new installation.
-//
-// - A teacher (or admin) turns on a class's join code and gives it to the
-//   class. Students sign up with it and land in that class.
-// - An admin turns on the school's staff code and gives it to teachers. They
-//   sign up with it and must set up two-factor authentication at first sign-in.
-// - On a brand-new installation (no administrator yet), the server prints a
-//   one-time setup code in its log. Whoever has it can create the school and
-//   the first administrator from the sign-in page. Nobody else can.
+// Sign-up with class codes (students) and the staff code (teachers), and
+// first-time setup: with no administrator yet, the server prints a one-time
+// setup code in its log, and only whoever has it can create the school.
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type Request } from "express";
 import { Types } from "mongoose";
@@ -20,7 +14,7 @@ import { ApiError } from "./data";
 
 export const signupRoutes = Router();
 
-// No look-alike characters (I, O, 0, 1): easy to read off a whiteboard.
+// No look-alike characters (I, O, 0, 1), so codes are easy to read off a whiteboard.
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const makeCode = (length: number) => Array.from({ length }, () => ALPHABET[randomInt(ALPHABET.length)]).join("");
 /** "k7q2-m9xd " → "K7Q2M9XD" */
@@ -49,8 +43,6 @@ export async function newWalletId(firstName: string, lastName: string): Promise<
   }
   return `${prefix}-${year}-${letters}-${randomBytes(3).toString("hex").toUpperCase()}`;
 }
-
-// ------------------------------------------------------- first-time setup
 
 let setupCode: string | null = null;
 
@@ -113,13 +105,11 @@ async function assertEmailFree(address: string) {
   }
 }
 
-/** GET /api/signup/status: does this installation still need its first administrator? */
-/** The simple password every sample-school account uses. */
 export const SAMPLE_PASSWORD = "password123";
 
+/** GET /api/signup/status: whether setup is needed, and the sample logins for the sign-in page. */
 signupRoutes.get("/signup/status", async (_req, res) => {
   const school = await currentSchool();
-  // The sample school's logins, for the one-click buttons on the sign-in page.
   let sample = null;
   if (sampleModeEnabled()) {
     const accounts = await UserModel.find({ sample: true, status: "active", email: { $in: ["student@sample.school", "teacher@sample.school", "admin@sample.school"] } }, { firstName: 1, lastName: 1, email: 1, role: 1 }).lean();
@@ -163,8 +153,6 @@ signupRoutes.post("/signup/setup", rateLimit("setup", 20, 10 * 60_000), async (r
   await audit(req, user, "user.signup", `School set up: ${schoolName} (first administrator)`);
   res.status(201).json({ user: publicUser(user) });
 });
-
-// ---------------------------------------------------------- join codes
 
 type CodeMatch =
   | { kind: "student"; classGroup: InstanceType<typeof ClassGroupModel> }
@@ -247,8 +235,6 @@ signupRoutes.post("/me/classes/join", requireAuth(), requireRole("student"), rat
   res.json({ className: match.classGroup.name });
 });
 
-// ------------------------------------------------------ managing codes
-
 /** POST /api/classes/:id/join-code { enabled?, regenerate? }: teachers of the class, or admins. */
 signupRoutes.post("/classes/:id/join-code", requireAuth(), requireRole("teacher", "admin"), async (req, res) => {
   const me = currentUser(req);
@@ -280,7 +266,7 @@ signupRoutes.post("/classes/:id/join-code", requireAuth(), requireRole("teacher"
   res.json({ joinCode: formatCode(classGroup.joinCode!), joinEnabled: classGroup.joinEnabled });
 });
 
-/** Current staff code for School Settings (admins only). */
+/** The current staff code, for School Settings. */
 export async function staffCodeInfo() {
   const school = await SchoolModel.findOne().select("+staffCode");
   return { staffCode: school?.staffCode ? formatCode(decryptSecret(school.staffCode)) : null, staffCodeEnabled: Boolean(school?.staffCodeEnabled) };

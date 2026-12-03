@@ -1,5 +1,3 @@
-// Issues skill coins and achievements when results are released, and keeps
-// the Hyperledger Fabric ledger in step with MongoDB.
 import type { Types } from "mongoose";
 import { SKILL_KEYS, skillLabel, type SkillKey } from "../db/constants";
 import {
@@ -16,11 +14,7 @@ function isDuplicate(error: unknown) {
   return (error as { code?: number })?.code === 11000;
 }
 
-/**
- * Creates the wallet events (10 coins per mark, per skill) and any newly
- * earned achievements for a released attempt. Safe to call twice: the unique
- * indexes stop coins or badges being issued twice.
- */
+/** 10 coins per mark, per skill. Safe to call twice: unique indexes stop duplicates. */
 export async function issueRewards(attempt: AssessmentAttemptDocument, actor?: Types.ObjectId) {
   if (attempt.status !== "released" || !attempt.result) throw new Error("Only released results earn coins");
   let issued = 0;
@@ -43,7 +37,6 @@ export async function issueRewards(attempt: AssessmentAttemptDocument, actor?: T
     }
   }
 
-  // Achievements: earned once each, with this attempt as evidence.
   const released = await AssessmentAttemptModel.find({ student: attempt.student, status: "released" }, { result: 1 }).lean();
   const assessedSkills = new Set(released.flatMap((a) => a.result?.skillScores.map((s) => s.skill) ?? []));
   const awards: { code: string; title: string; description: string; skill?: SkillKey }[] = [];
@@ -76,7 +69,7 @@ let queued = false;
 
 /** Sends pending wallet events to the ledger in the background. Never throws. */
 export function syncLedgerSoon(): void {
-  if (process.env.LEDGER_SYNC === "off") return; // synced by hand with `pnpm ledger:sync`
+  if (process.env.LEDGER_SYNC === "off") return;
   if (running) {
     queued = true;
     return;
@@ -115,7 +108,6 @@ export function startLedgerRetryLoop(intervalMs = Number(process.env.LEDGER_RETR
       const waiting = await WalletEventModel.exists({ "ledger.status": { $in: ["pending", "failed"] } });
       if (waiting) syncLedgerSoon();
     } catch {
-      // database not reachable yet; try again next time
     }
   };
   setTimeout(tick, 15_000).unref();

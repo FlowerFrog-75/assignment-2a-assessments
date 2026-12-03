@@ -1,10 +1,6 @@
 import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
 
-/**
- * The school this installation serves (one per installation). An admin sets
- * it up in the app. Its blockchain identity is the network's SchoolMSP
- * organisation (fabric/config), which is fixed when the network is created.
- */
+/** One per installation. Its ledger identity is the SchoolMSP organisation in fabric/config. */
 const schoolSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 200 },

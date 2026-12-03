@@ -1,5 +1,4 @@
-// Teachers (and admins): the item bank, assessment templates, marking and
-// releasing results.
+// Mounted at /api/teaching: the question bank, templates, marking and releasing results.
 import { Router, type Request } from "express";
 import { Types } from "mongoose";
 import {
@@ -82,9 +81,7 @@ const names = async (ids: (Types.ObjectId | null | undefined)[]) =>
     (await UserModel.find({ _id: { $in: ids.filter(Boolean) } }, { firstName: 1, lastName: 1 }).lean()).map((u) => [u._id.toString(), `${u.firstName} ${u.lastName}`]),
   );
 
-// ------------------------------------------------------------- item bank
-
-/** GET /api/items?status=&subject=&skill=&q= */
+/** GET /items?status=&subject=&skill=&q= */
 teachingRoutes.get("/items", ...staff, async (req, res) => {
   const filter: Record<string, unknown> = {};
   if (typeof req.query.status === "string" && ITEM_STATUSES.includes(req.query.status as never)) filter.status = req.query.status;
@@ -155,7 +152,7 @@ function itemFields(body: Record<string, unknown>) {
   };
 }
 
-/** POST /api/items: a new question (starts as pending review). */
+/** POST /items: a new question, pending review. */
 teachingRoutes.post("/items", ...staff, async (req, res) => {
   const me = currentUser(req);
   const item = await AssessmentItemModel.create({ ...itemFields(req.body ?? {}), source: "teacher", status: "pending_review", createdBy: me._id });
@@ -163,7 +160,7 @@ teachingRoutes.post("/items", ...staff, async (req, res) => {
   res.status(201).json({ id: item._id.toString() });
 });
 
-/** PUT /api/items/:id: edit. Questions already used in a paper can't change (retire and replace them). */
+/** PUT /items/:id. Questions already used in a paper can't change; retire and replace them instead. */
 teachingRoutes.put("/items/:id", ...staff, async (req, res) => {
   const me = currentUser(req);
   const item = await AssessmentItemModel.findById(objectId(req.params.id, "question")).select("+answer");
@@ -177,7 +174,7 @@ teachingRoutes.put("/items/:id", ...staff, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** POST /api/items/:id/review { decision: "approve" | "reject", comments } */
+/** POST /items/:id/review { decision: "approve" | "reject", comments } */
 teachingRoutes.post("/items/:id/review", ...staff, async (req, res) => {
   const me = currentUser(req);
   const item = await AssessmentItemModel.findById(objectId(req.params.id, "question")).select("+answer");
@@ -195,7 +192,7 @@ teachingRoutes.post("/items/:id/review", ...staff, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** POST /api/items/:id/retire: removes a question from future papers (kept for past ones). */
+/** POST /items/:id/retire: keeps it for past papers, leaves it off new ones. */
 teachingRoutes.post("/items/:id/retire", ...staff, async (req, res) => {
   const me = currentUser(req);
   const result = await AssessmentItemModel.updateOne({ _id: objectId(req.params.id, "question") }, { $set: { status: "retired" } });
@@ -203,8 +200,6 @@ teachingRoutes.post("/items/:id/retire", ...staff, async (req, res) => {
   await audit(req, me, "item.retire", "Question retired", { resource: { type: "item", id: String(req.params.id) } });
   res.json({ ok: true });
 });
-
-// ------------------------------------------------------------- templates
 
 async function editableTemplate(req: Request): Promise<AssessmentTemplateDocument> {
   const me = currentUser(req);
@@ -216,7 +211,7 @@ async function editableTemplate(req: Request): Promise<AssessmentTemplateDocumen
   return template;
 }
 
-/** GET /api/templates/:id: everything needed to edit and assign a template. */
+/** GET /templates/:id */
 teachingRoutes.get("/templates/:id", ...staff, async (req, res) => {
   const me = currentUser(req);
   const template = await AssessmentTemplateModel.findById(objectId(req.params.id, "template"));
@@ -281,7 +276,7 @@ function templateFields(body: Record<string, unknown>) {
   };
 }
 
-/** POST /api/templates: a new draft. */
+/** POST /templates: a new draft. */
 teachingRoutes.post("/templates", ...staff, async (req, res) => {
   const me = currentUser(req);
   const template = await AssessmentTemplateModel.create({ ...templateFields(req.body ?? {}), status: "draft", createdBy: me._id });
@@ -289,7 +284,7 @@ teachingRoutes.post("/templates", ...staff, async (req, res) => {
   res.status(201).json({ id: template._id.toString() });
 });
 
-/** GET /api/templates/:id/preview: builds a temporary paper without creating an attempt. */
+/** GET /templates/:id/preview: builds a paper without creating an attempt. */
 teachingRoutes.get("/templates/:id/preview", ...staff, async (req, res) => {
   const template = await AssessmentTemplateModel.findById(objectId(req.params.id, "template"));
 
@@ -337,7 +332,7 @@ teachingRoutes.get("/templates/:id/preview", ...staff, async (req, res) => {
   });
 });
 
-/** PUT /api/templates/:id. Once students have started it, the questions can't change. */
+/** PUT /templates/:id. Once students have started it, the questions can't change. */
 teachingRoutes.put("/templates/:id", ...staff, async (req, res) => {
   const me = currentUser(req);
   const template = await editableTemplate(req);
@@ -354,7 +349,7 @@ teachingRoutes.put("/templates/:id", ...staff, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** POST /api/templates/:id/status { status: "published" | "draft" | "archived" } */
+/** POST /templates/:id/status { status: "published" | "draft" | "archived" } */
 teachingRoutes.post("/templates/:id/status", ...staff, async (req, res) => {
   const me = currentUser(req);
   const template = await editableTemplate(req);
@@ -374,7 +369,7 @@ teachingRoutes.post("/templates/:id/status", ...staff, async (req, res) => {
   res.json({ ok: true });
 });
 
-/** POST /api/templates/:id/duplicate: a draft copy (for changing a template students have used). */
+/** POST /templates/:id/duplicate: a draft copy, for changing a template students have used. */
 teachingRoutes.post("/templates/:id/duplicate", ...staff, async (req, res) => {
   const me = currentUser(req);
   const source = await AssessmentTemplateModel.findById(objectId(req.params.id, "template")).lean();
@@ -389,7 +384,7 @@ teachingRoutes.post("/templates/:id/duplicate", ...staff, async (req, res) => {
   res.status(201).json({ id: copy._id.toString() });
 });
 
-/** PUT /api/templates/:id/assignments/:classId { dueAt }: assign to a class (or change the due date). */
+/** PUT /templates/:id/assignments/:classId { dueAt } */
 teachingRoutes.put("/templates/:id/assignments/:classId", ...staff, async (req, res) => {
   const me = currentUser(req);
   const template = await AssessmentTemplateModel.findById(objectId(req.params.id, "template"));
@@ -408,7 +403,7 @@ teachingRoutes.put("/templates/:id/assignments/:classId", ...staff, async (req, 
   res.json({ ok: true });
 });
 
-/** DELETE /api/templates/:id/assignments/:classId */
+/** DELETE /templates/:id/assignments/:classId */
 teachingRoutes.delete("/templates/:id/assignments/:classId", ...staff, async (req, res) => {
   const me = currentUser(req);
   const template = await AssessmentTemplateModel.findById(objectId(req.params.id, "template"));
@@ -423,16 +418,14 @@ teachingRoutes.delete("/templates/:id/assignments/:classId", ...staff, async (re
   res.json({ ok: true });
 });
 
-// --------------------------------------------------------------- marking
-
-/** Attempts the viewer may mark: from their classes (admins: all). */
+/** Teachers mark attempts from their own classes; admins can mark any. */
 async function markingScope(me: UserDocument) {
   if (me.role === "admin") return {};
   const classes = await ClassGroupModel.find({ teachers: me._id }, { _id: 1 }).lean();
   return { classGroup: { $in: classes.map((c) => c._id) } };
 }
 
-/** GET /api/marking: submitted work waiting to be marked or released. */
+/** GET /marking: submitted work waiting to be marked or released. */
 teachingRoutes.get("/marking", ...staff, async (req, res) => {
   const me = currentUser(req);
   const attempts = await AssessmentAttemptModel.find({ ...(await markingScope(me)), status: { $in: ["submitted", "marked", "released"] } })
@@ -462,11 +455,7 @@ teachingRoutes.get("/marking", ...staff, async (req, res) => {
   });
 });
 
-/**
- * POST /api/marking/release { ids: [...] }: releases marked results to
- * students. Coins and achievements are issued, and the coins are written to
- * the blockchain in the background.
- */
+/** POST /marking/release { ids }: issues coins and achievements; the ledger write happens in the background. */
 teachingRoutes.post("/marking/release", ...staff, async (req, res) => {
   const me = currentUser(req);
   const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map((id: unknown) => objectId(id, "attempt"));
@@ -497,7 +486,7 @@ async function markableAttempt(req: Request) {
   return attempt;
 }
 
-/** GET /api/marking/:id: one submission with questions, answers and marking guides. */
+/** GET /marking/:id */
 teachingRoutes.get("/marking/:id", ...staff, async (req, res) => {
   const me = currentUser(req);
   const attempt = await markableAttempt(req);
@@ -537,7 +526,6 @@ teachingRoutes.get("/marking/:id", ...staff, async (req, res) => {
   });
 });
 
-/** POST /api/marking/:id { marks: { [itemId]: points }, feedback }: saves marks for written answers. */
 /** AI marking help must be turned on by an admin, and AI must be set up. */
 async function aiMarkingMode(): Promise<"claude" | "offline"> {
   const school = await currentSchool();
@@ -547,10 +535,10 @@ async function aiMarkingMode(): Promise<"claude" | "offline"> {
   return mode;
 }
 
-/** POST /api/marking/:id/ai-suggest: suggested marks for written answers (never saved). */
-// Per teacher, not per IP address: a whole school shares one.
+// Rate limit per teacher, not per IP address: a whole school can share one.
 const perUser = (req: Request) => String(currentUser(req)._id);
 
+/** POST /marking/:id/ai-suggest: suggested marks for written answers. Never saved. */
 teachingRoutes.post("/marking/:id/ai-suggest", ...staff, rateLimit("ai-mark", 60, 10 * 60_000, perUser), async (req, res) => {
   const me = currentUser(req);
   const mode = await aiMarkingMode();
@@ -583,14 +571,14 @@ teachingRoutes.post("/marking/:id/ai-suggest", ...staff, rateLimit("ai-mark", 60
   res.json({ suggestions, ...aiStatus() });
 });
 
-/** POST /api/marking/:id/ai-feedback: a draft feedback comment (never saved). */
+/** POST /marking/:id/ai-feedback: a draft feedback comment. Never saved. */
 teachingRoutes.post("/marking/:id/ai-feedback", ...staff, rateLimit("ai-feedback", 60, 10 * 60_000, perUser), async (req, res) => {
   const me = currentUser(req);
   const mode = await aiMarkingMode();
   const attempt = await markableAttempt(req);
   const template = await AssessmentTemplateModel.findById(attempt.template, { title: 1 }).lean();
   const items = await AssessmentItemModel.find({ _id: { $in: attempt.questions.map((q) => q.item) } }, { prompt: 1 }).lean();
-  const result = attempt.result ?? computeResult(attempt); // provisional if not fully marked yet
+  const result = attempt.result ?? computeResult(attempt); // provisional until fully marked
   let feedback;
   try {
     feedback = await draftFeedback(
@@ -618,6 +606,7 @@ teachingRoutes.post("/marking/:id/ai-feedback", ...staff, rateLimit("ai-feedback
   res.json({ feedback, ...aiStatus() });
 });
 
+/** POST /marking/:id { marks: { [itemId]: points }, feedback } */
 teachingRoutes.post("/marking/:id", ...staff, async (req, res) => {
   const me = currentUser(req);
   const attempt = await markableAttempt(req);

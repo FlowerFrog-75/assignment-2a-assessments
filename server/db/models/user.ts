@@ -26,8 +26,7 @@ const userSchema = new Schema(
       maxlength: 254,
       match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Invalid email address"],
     },
-    // Hashed with server/security/password.ts. Not returned by queries unless
-    // you ask for it: UserModel.findOne(...).select("+passwordHash")
+    // Only returned when selected: .select("+passwordHash")
     passwordHash: { type: String, required: true, select: false },
     role: { type: String, enum: USER_ROLES, required: true },
     firstName: { type: String, required: true, trim: true, maxlength: 100 },
@@ -37,10 +36,9 @@ const userSchema = new Schema(
     yearLevel: { type: Number, min: 1, max: 12 },
     /** Students only: public wallet identifier shown on the wallet, e.g. "DSW-2026-JS-1147". */
     walletId: { type: String, trim: true, uppercase: true, maxlength: 40 },
-    // 2FA is required for teachers and admins. The login flow enforces that.
     twoFactor: {
       enabled: { type: Boolean, default: false },
-      // TOTP secret, encrypted with server/security/secrets.ts.
+      // Encrypted with server/security/secrets.ts.
       secret: { type: String, select: false },
       // Secret being set up, until the user confirms it with a code.
       pendingSecret: { type: String, select: false },
@@ -69,8 +67,7 @@ const userSchema = new Schema(
     },
     toJSON: {
       virtuals: true,
-      // Defence in depth: secrets never leave the server, even if a query
-      // explicitly selected them.
+      // Secrets never leave the server, even if a query selected them.
       transform(_doc, ret: Record<string, unknown>) {
         delete ret.passwordHash;
         const twoFactor = ret.twoFactor as Record<string, unknown> | undefined;

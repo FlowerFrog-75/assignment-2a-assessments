@@ -39,8 +39,7 @@ const classProgress = [
   { week: 'Wk 6', avg: 76 },
 ];
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/classes/current/results in the same shape.
+// Design preview sample data, same shape as GET /api/classes/current/results.
 const mockClass = {
   header: { className: 'Class 11B', subtitle: 'Grade 11 · Ms. Chen · Term 3, 2024' },
   classes: [] as { id: string; name: string }[],
@@ -100,7 +99,6 @@ export default function TeacherClassResults({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
@@ -138,7 +136,6 @@ export default function TeacherClassResults({ setPage }: Props) {
         </div>
       )}
 
-      {/* Headline numbers */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         {[
           { label: 'Class average', value: assessed.length ? `${classAvg}%` : '—', sub: assessed.length ? levelOf(classAvg) : 'No results yet' },
@@ -173,7 +170,6 @@ export default function TeacherClassResults({ setPage }: Props) {
         </div>
       </div>
 
-      {/* Student table */}
       <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm">
         <div className="flex items-center gap-3 px-5 py-4 border-b border-[#F0F2F7]">
           <div className="relative">

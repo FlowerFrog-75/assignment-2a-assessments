@@ -5,9 +5,7 @@ import { useApiData } from '../lib/api';
 
 interface Props { setPage: (p: Page) => void; }
 
-// Live view of the Hyperledger Fabric ledger: who runs it, a wallet read from
-// it, assessment evidence checked against MongoDB, and the chain of blocks.
-// Data: GET /api/ledger/overview?wallet=DSW-... (see server/api/ledger.ts). Administrators only.
+// Administrators only. Data: GET /api/ledger/overview?wallet=DSW-...
 
 interface LedgerEvent {
   eventId: string;
@@ -92,7 +90,6 @@ export default function LedgerOverview(_props: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -124,7 +121,6 @@ export default function LedgerOverview(_props: Props) {
         )}
       </div>
 
-      {/* No API: explain rather than show made-up blockchain data */}
       {!data && demo.source !== 'loading' && (
         <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm p-8 text-center max-w-2xl mx-auto">
           <div className="text-4xl mb-3">⛓️</div>

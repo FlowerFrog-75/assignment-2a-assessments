@@ -1,10 +1,5 @@
-// Creates an administrator account. Use it once on a new installation to
-// create the first admin. Everything after that is done in the web app.
-//
-//   pnpm admin:create --email it@school.edu.au --first Sam --last Lee
-//
-// Prints a temporary password. At first sign-in the admin must choose a new
-// password and set up two-factor authentication.
+// pnpm admin:create --email it@school.edu.au --first Sam --last Lee [--reset-password]
+// Prints a temporary password; the admin sets a new one and 2FA at first sign-in.
 import "./load-env";
 import { randomInt } from "node:crypto";
 import { parseArgs } from "node:util";

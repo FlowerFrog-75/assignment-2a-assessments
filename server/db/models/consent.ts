@@ -1,11 +1,7 @@
 import { CONSENT_SCOPES, type ConsentScope } from "../constants";
 import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
 
-/**
- * A student's permission for a teacher to see their individual data.
- * Without an active consent, teachers only see class-level results.
- * Revoking sets `active: false` and keeps the record for the audit trail.
- */
+/** Without an active consent, teachers see class results only. Revoking keeps the record. */
 const consentSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: "User", required: true },

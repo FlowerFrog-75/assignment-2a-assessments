@@ -26,12 +26,7 @@ export function ledgerChaincode(): string {
   return process.env.FABRIC_CHAINCODE ?? "skillcoin";
 }
 
-/**
- * Where to reach an organisation's peer, and the identity to sign with.
- * By default this points at what `pnpm fabric:up` generates. Override
- * the directory with FABRIC_ORGANIZATIONS_DIR and the peer address with
- * FABRIC_SCHOOL_PEER_ENDPOINT / FABRIC_KANAVOOGLE_PEER_ENDPOINT.
- */
+/** Defaults match what `pnpm fabric:up` generates; see FABRIC_* in .env.example to override. */
 export function orgConnectionProfile(org: LedgerOrg) {
   const domain = `${org}.dsw.example`;
   const user = `User1@${domain}`;
