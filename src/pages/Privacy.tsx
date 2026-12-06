@@ -168,6 +168,9 @@ export default function Privacy({ setPage }: Props) {
           }
         >
           <div className="space-y-4">
+            <p className="text-sm text-gray-600 font-body">
+              Anyone with this link sees your name, school, year level and wallet ID, and the level, score and coins for the skills you pick (and your achievements if you include them). Your answers and other skills stay private.
+            </p>
             <Field label="What is it for? (only you see this)"><Input value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} placeholder="e.g. Work experience application" /></Field>
             <div>
               <div className="text-xs font-semibold text-gray-700 font-body mb-1.5">Skills to share</div>

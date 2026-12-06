@@ -29,7 +29,7 @@ import { ApiError } from "./data";
 import { draftFeedback, suggestMarks } from "../ai/marking-agent";
 import { aiMode, aiStatus, describeAiError } from "../ai/provider";
 import { rateLimit } from "../auth/rate-limit";
-import { formatDate, formatTimestamp } from "./format";
+import { agoLabel, average, capitalize, formatDate, formatTimestamp, skillName } from "./format";
 
 export const teachingRoutes = Router();
 const staff = [requireAuth(), requireRole("teacher", "admin")];
@@ -185,6 +185,9 @@ teachingRoutes.post("/items/:id/review", ...staff, async (req, res) => {
   if (decision === "approve" && item.type === "multiple_choice" && !item.answer?.correctOption) {
     throw new ApiError(400, "invalid_answer", "Set the correct option before approving");
   }
+  if (decision === "approve" && item.type === "short_response" && !item.answer?.modelAnswer && !item.answer?.rubric) {
+    throw new ApiError(400, "invalid_answer", "Add a model answer or marking guide before approving: written answers are marked against it");
+  }
   item.status = decision === "approve" ? "approved" : "rejected";
   item.review = { reviewedBy: me._id, reviewedAt: new Date(), comments: text(req.body?.comments, "Comments", { max: 2000 }) };
   await item.save();
@@ -210,6 +213,43 @@ async function editableTemplate(req: Request): Promise<AssessmentTemplateDocumen
   }
   return template;
 }
+
+/** GET /templates: every template, with library stats. */
+teachingRoutes.get("/templates", ...staff, async (_req, res) => {
+  const templates = await AssessmentTemplateModel.find().sort({ createdAt: 1 });
+  const attempts = await AssessmentAttemptModel.find({}, { template: 1, status: 1, startedAt: 1, releasedAt: 1, result: 1 }).lean();
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const released = attempts.filter((a) => a.status === "released");
+
+  res.json({
+    stats: {
+      total: templates.length,
+      drafts: templates.filter((t) => t.status === "draft").length,
+      active: templates.filter((t) => t.status === "published").length,
+      inProgress: attempts.filter((a) => a.status === "in_progress").length,
+      completions: released.length,
+      completionsThisWeek: released.filter((a) => (a.releasedAt?.getTime() ?? 0) > weekAgo).length,
+      averageScore: average(released.map((a) => a.result?.percent ?? 0)),
+    },
+    templates: templates.map((t) => {
+      const mine = attempts.filter((a) => a.template.equals(t._id));
+      const lastUsed = mine.reduce<Date | null>((latest, a) => (!latest || a.startedAt > latest ? a.startedAt : latest), null);
+      return {
+        id: t._id.toString(),
+        title: t.title,
+        subject: t.subject,
+        grade: t.yearLevels ? `Grade ${t.yearLevels.min}–${t.yearLevels.max}` : "",
+        duration: `${t.durationMinutes} min`,
+        questions: t.questionCount,
+        skills: t.skills.map(skillName),
+        difficulty: capitalize(t.difficulty),
+        status: capitalize(t.status ?? "draft"),
+        lastUsed: agoLabel(lastUsed),
+        completions: mine.filter((a) => a.status === "released").length,
+      };
+    }),
+  });
+});
 
 /** GET /templates/:id */
 teachingRoutes.get("/templates/:id", ...staff, async (req, res) => {
@@ -292,10 +332,6 @@ teachingRoutes.get("/templates/:id/preview", ...staff, async (req, res) => {
     throw new ApiError(404, "template_not_found", "Assessment template not found");
   }
 
-  if (template.status !== "published") {
-    throw new ApiError(409, "not_published", "Publish this template before previewing it");
-  }
-
   const questions = await buildPaper(template, newSeed());
   const items = await AssessmentItemModel.find(
     { _id: { $in: questions.map((q) => q.item) } },
@@ -346,6 +382,31 @@ teachingRoutes.put("/templates/:id", ...staff, async (req, res) => {
   template.set(fields);
   await template.save();
   await audit(req, me, "template.update", `Template edited: ${template.title}`, { resource: { type: "template", id: template._id.toString() } });
+  res.json({ ok: true });
+});
+
+/** DELETE /templates/:id: only an unused draft or archived template. */
+teachingRoutes.delete("/templates/:id", ...staff, async (req, res) => {
+  const me = currentUser(req);
+  const template = await editableTemplate(req);
+
+  if (template.status === "published") {
+    throw new ApiError(409, "template_published", "Published assessments cannot be deleted. Archive the assessment first.");
+  }
+
+  if (await AssessmentAttemptModel.exists({ template: template._id })) {
+    throw new ApiError(409, "template_has_attempts", "This assessment cannot be deleted because students have already started or submitted attempts.");
+  }
+
+  const templateId = template._id.toString();
+  const title = template.title;
+
+  await AssessmentTemplateModel.deleteOne({ _id: template._id });
+
+  await audit(req, me, "template.delete", `Deleted assessment: ${title}`, {
+    resource: { type: "template", id: templateId },
+  });
+
   res.json({ ok: true });
 });
 

@@ -49,9 +49,8 @@ All under `/api`. Responses are JSON, errors are `{ "error", "message" }`.
 | Verification | `GET /verify/:code` | anyone |
 | Student | `GET /me/dashboard`, `/me/wallet`, `/me/results/latest`, `/me/assessments`; `POST /me/assessments/:id/start`; `GET /me/attempts/:id`; `PUT /me/attempts/:id/responses`; `POST /me/attempts/:id/submit`; consents and verification links under `/me/` | student |
 | Results | `GET /classes/current/results`, `GET /students/:walletId/profile`, `POST /students/:walletId/notes` | teacher, admin |
-| Templates and launch | `GET /templates`, `/templates/options`, `/classes`, `/items/availability`; `POST /templates/:id/launch` | teacher, admin |
 | Question bank | `GET/POST /teaching/items`, `PUT /teaching/items/:id`, `POST /teaching/items/:id/review`, `POST /teaching/items/:id/retire` | teacher, admin |
-| Template editor | `POST /teaching/templates`, `GET/PUT /teaching/templates/:id`, `GET /teaching/templates/:id/preview`, `POST /teaching/templates/:id/status`, `POST /teaching/templates/:id/duplicate`, `PUT/DELETE /teaching/templates/:id/assignments/:classId` | teacher, admin |
+| Templates | `GET/POST /teaching/templates`, `GET/PUT/DELETE /teaching/templates/:id`, `GET /teaching/templates/:id/preview`, `POST /teaching/templates/:id/status`, `POST /teaching/templates/:id/duplicate`, `PUT/DELETE /teaching/templates/:id/assignments/:classId` | teacher, admin |
 | Marking | `GET /teaching/marking`, `GET/POST /teaching/marking/:id`, `POST /teaching/marking/release` | teacher, admin |
 | AI | `GET /ai/status`; `POST /ai/item-jobs`, `POST /ai/templates/:id/fill` (both `202 { jobId }`); `GET /ai/jobs?limit=`, `GET /ai/jobs/:id`; `POST /teaching/marking/:id/ai-suggest`, `POST /teaching/marking/:id/ai-feedback` | teacher, admin |
 | Audit log | `GET /audit-logs` | everyone, filtered by role |
