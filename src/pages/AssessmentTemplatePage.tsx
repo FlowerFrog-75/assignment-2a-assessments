@@ -1,13 +1,24 @@
 import { useState } from 'react';
 import type { Page } from '../types';
 import DataSourceBadge from '../components/DataSourceBadge';
-import { apiGet, apiPost, selectAttempt, selectTemplate, useApiData } from '../lib/api';
+import { apiPost, selectAttempt, selectTemplate, useApiData } from '../lib/api';
 import { PageStatus } from '../components/ui';
-import TemplateFormModal, { type TemplateCard, type TemplateDetail, type TemplateOptions } from '../components/TemplateFormModal';
-import LaunchModal from '../components/LaunchModal';
-import QuestionBankModal, { type ItemRecord } from '../components/QuestionBankModal';
 
 interface Props { setPage: (p: Page) => void; }
+
+interface TemplateCard {
+  id: string;
+  title: string;
+  subject: string;
+  grade: string;
+  duration: string;
+  questions: number;
+  skills: string[];
+  difficulty: string;
+  status: string;
+  lastUsed: string;
+  completions: number;
+}
 
 const templates = [
   {
@@ -102,56 +113,18 @@ const skillColor = [
   'bg-indigo-50 text-indigo-700',
 ];
 
-// Design preview sample data, same shape as GET /api/templates.
+// Design preview sample data, same shape as GET /api/teaching/templates.
 const mockLibrary = {
   stats: { total: 24, drafts: 3, active: 8, inProgress: 3, completions: 1247, completionsThisWeek: 142, averageScore: 71 },
   templates,
 };
 
-// Same shape as GET /api/templates/options.
-const mockOptions: TemplateOptions = {
-  skills: [
-    'Critical Thinking',
-    'Analytical Thinking',
-    'Research',
-    'Collaboration',
-    'Decision-Making',
-    'Creativity',
-    'Adaptability / Growth Mindset',
-  ].map((name) => ({ key: name, name })),
-  difficulties: ['foundation', 'intermediate', 'advanced'],
-  complexity: { min: 1, max: 5 },
-};
-
-/** Rebuild the form's starting values from a list card (demo mode has no fuller record). */
-function cardToDetail(t: TemplateCard): TemplateDetail {
-  const years = t.grade.match(/(\d+)\D+(\d+)/);
-  return {
-    id: t.id,
-    title: t.title,
-    description: '',
-    subject: t.subject,
-    yearLevels: { min: Number(years?.[1] ?? 9), max: Number(years?.[2] ?? 10) },
-    skills: t.skills,
-    difficulty: t.difficulty.toLowerCase(),
-    status: t.status.toLowerCase(),
-    durationMinutes: parseInt(t.duration, 10) || 45,
-    blueprint: [],
-    attempts: 0,
-  };
-}
-
 export default function AssessmentTemplatePage({ setPage }: Props) {
-  const library = useApiData('/templates', mockLibrary);
-  const options = useApiData('/templates/options', mockOptions);
+  const library = useApiData('/teaching/templates', mockLibrary);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
-  const [form, setForm] = useState<{ initial?: TemplateDetail } | null>(null);
-  const [launching, setLaunching] = useState<TemplateCard | null>(null);
-  const [showBank, setShowBank] = useState(false);
   const [demoList, setDemoList] = useState<TemplateCard[] | null>(null);
-  const [demoItems, setDemoItems] = useState<ItemRecord[]>([]);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   if (!library.ready) {
@@ -159,7 +132,7 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
   }
 
   const { stats, templates } = library.data;
-  const live = library.source === 'live' && options.source === 'live';
+  const live = library.source === 'live';
   const allTemplates: TemplateCard[] = live ? templates : (demoList ?? templates);
 
   const open = (id: string) => {
@@ -167,58 +140,20 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
     setPage('template-editor');
   };
 
-  function handleSaved(card: TemplateCard | null, message: string) {
-    setForm(null);
-
-    if (card) {
-      const base = demoList ?? templates;
-      const old = base.find((t) => t.id === card.id);
-
-      setDemoList(
-        old
-          ? base.map((t) =>
-              t.id === card.id
-                ? { ...card, lastUsed: old.lastUsed, completions: old.completions }
-                : t,
-            )
-          : [card, ...base],
-      );
-    } else {
-      library.reload();
-    }
-
+  /** Shows a new copy: added locally in the design preview, reloaded from the server otherwise. */
+  function added(card: TemplateCard | null, message: string) {
+    if (card) setDemoList([card, ...(demoList ?? templates)]);
+    else library.reload();
     setNotice({ kind: 'ok', text: message });
-  }
-
-  async function openEdit(t: TemplateCard) {
-    setNotice(null);
-
-    if (!live) {
-      setForm({ initial: cardToDetail(t) });
-      return;
-    }
-
-    const result = await apiGet<TemplateDetail>(`/templates/${t.id}`);
-
-    if (result.kind === 'ok') {
-      setForm({ initial: result.data });
-    } else {
-      setNotice({
-        kind: 'error',
-        text: result.kind === 'error'
-          ? result.error.message
-          : `Couldn’t open the template: ${result.reason}.`,
-      });
-    }
   }
 
   async function duplicate(t: TemplateCard) {
     setNotice(null);
 
-    const name = `Copy of ${t.title}`;
+    const name = `${t.title} (copy)`;
 
     if (!live) {
-      handleSaved(
+      added(
         {
           ...t,
           id: `local-${Date.now()}`,
@@ -233,12 +168,12 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
     }
 
     const result = await apiPost<{ id: string }>(
-      `/templates/${t.id}/duplicate`,
+      `/teaching/templates/${t.id}/duplicate`,
       {},
     );
 
     if (result.kind === 'ok') {
-      handleSaved(null, `Created “${name}” as a draft.`);
+      added(null, `Created “${name}” as a draft.`);
     } else {
       setNotice({
         kind: 'error',
@@ -268,10 +203,10 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
           <p className="text-sm text-gray-500 font-body mt-0.5">{allTemplates.length} templates available across all subjects</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setShowBank(true)} className="px-4 py-2.5 rounded-xl border border-[#E8EAF0] bg-white text-gray-700 hover:border-purple-200 hover:text-purple-700 text-sm font-semibold font-body transition-all">
+          <button onClick={() => setPage('item-bank')} className="px-4 py-2.5 rounded-xl border border-[#E8EAF0] bg-white text-gray-700 hover:border-purple-200 hover:text-purple-700 text-sm font-semibold font-body transition-all">
             Question bank
           </button>
-          <button onClick={() => { setNotice(null); setForm({}); }} className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold font-body transition-all shadow-sm shadow-purple-200 active:scale-95">
+          <button onClick={() => open('new')} className="flex items-center gap-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2.5 rounded-xl text-sm font-semibold font-body transition-all shadow-sm shadow-purple-200 active:scale-95">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14"/></svg>
             New Template
           </button>
@@ -422,14 +357,7 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
               )}
 
               <button
-                onClick={() => openEdit(t)}
-                className="px-3 py-2 rounded-lg border border-[#E8EAF0] text-gray-500 hover:border-purple-200 hover:text-purple-600 text-xs font-medium font-body transition-all"
-              >
-                Edit
-              </button>
-
-              <button
-                onClick={() => duplicate(t)}
+                onClick={(e) => { e.stopPropagation(); void duplicate(t); }}
                 className="px-3 py-2 rounded-lg border border-[#E8EAF0] text-gray-500 hover:border-purple-200 hover:text-purple-600 text-xs font-medium font-body transition-all"
               >
                 Duplicate
@@ -438,25 +366,6 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
           </div>
         ))}
       </div>
-
-      {form && (
-        <TemplateFormModal options={options.data} live={live} initial={form.initial} onClose={() => setForm(null)} onSaved={handleSaved} />
-      )}
-      {launching && (
-        <LaunchModal
-          template={launching}
-          live={live}
-          onClose={() => setLaunching(null)}
-          onLaunched={(message) => {
-            setLaunching(null);
-            library.reload();
-            setNotice({ kind: 'ok', text: message });
-          }}
-        />
-      )}
-      {showBank && (
-        <QuestionBankModal options={options.data} live={live} demoItems={demoItems} onDemoItemsChange={setDemoItems} onClose={() => setShowBank(false)} />
-      )}
     </div>
   );
 }

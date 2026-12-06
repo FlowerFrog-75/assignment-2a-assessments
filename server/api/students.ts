@@ -1,20 +1,24 @@
-// The student screens, and the teacher's Individual Results screen.
-import { Router } from "express";
+// The student screens (dashboard, wallet, results, sharing) and the teacher's Individual Results screen.
+import { Router, type Request } from "express";
 import { currentUser, requireAuth, requireRole } from "../auth/session";
 import { Types } from "mongoose";
-import { SKILLS } from "../db/constants";
+import { SKILL_KEYS, SKILLS, skillLabel, type SkillKey } from "../db/constants";
 import {
   AchievementModel,
   AssessmentAttemptModel,
   AssessmentTemplateModel,
   ClassGroupModel,
+  ConsentModel,
   TeacherNoteModel,
   UserModel,
+  VerificationLinkModel,
   WalletEventModel,
   appendAuditLog,
+  createVerificationLink,
   currentSchool,
   hasConsent,
   walletBalances,
+  type UserDocument,
 } from "../db/models";
 import {
   ApiError,
@@ -319,4 +323,128 @@ studentRoutes.post("/students/:walletId/notes", requireAuth(), requireRole("teac
     details: { label: `${student.firstName} ${student.lastName}: note added` },
   });
   res.status(201).json({ ok: true });
+});
+
+// Sharing: consent for teachers and verification links.
+const studentOnly = [requireAuth(), requireRole("student")];
+
+function objectId(value: unknown, what = "ID"): Types.ObjectId {
+  if (typeof value !== "string" || !Types.ObjectId.isValid(value)) throw new ApiError(400, "invalid_id", `That ${what} isn't valid`);
+  return new Types.ObjectId(value);
+}
+
+function log(req: Request, user: UserDocument, action: string, label: string) {
+  return appendAuditLog({
+    actor: user._id,
+    actorRole: user.role,
+    action,
+    subjectStudent: user._id,
+    ip: req.ip,
+    userAgent: req.get("user-agent"),
+    status: "success",
+    details: { label },
+  });
+}
+
+/** GET /api/me/consents: the student's teachers and what each may see. */
+studentRoutes.get("/me/consents", ...studentOnly, async (req, res) => {
+  const me = currentUser(req);
+  const classes = await ClassGroupModel.find({ students: me._id, archived: false }, { name: 1, teachers: 1 }).lean();
+  const teacherIds = [...new Set(classes.flatMap((c) => c.teachers.map(String)))];
+  const teachers = await UserModel.find({ _id: { $in: teacherIds }, status: "active" }, { firstName: 1, lastName: 1, email: 1 }).lean();
+  const consents = await ConsentModel.find({ student: me._id }).sort({ createdAt: -1 }).lean();
+  res.json({
+    teachers: teachers.map((t) => {
+      const active = consents.find((c) => c.grantee.equals(t._id) && c.active && c.scope === "individual_results");
+      return {
+        id: t._id.toString(),
+        name: `${t.firstName} ${t.lastName}`,
+        email: t.email,
+        classes: classes.filter((c) => c.teachers.some((id) => id.equals(t._id))).map((c) => c.name),
+        consent: active ? { id: active._id.toString(), grantedAt: formatDate(active.grantedAt) } : null,
+      };
+    }),
+    history: consents.map((c) => ({
+      id: c._id.toString(),
+      teacher: teachers.find((t) => t._id.equals(c.grantee)) ? `${teachers.find((t) => t._id.equals(c.grantee))!.firstName} ${teachers.find((t) => t._id.equals(c.grantee))!.lastName}` : "Former teacher",
+      active: c.active,
+      grantedAt: formatDate(c.grantedAt),
+      revokedAt: c.revokedAt ? formatDate(c.revokedAt) : null,
+    })),
+  });
+});
+
+/** POST /api/me/consents { teacherId }: let a teacher see your individual results. */
+studentRoutes.post("/me/consents", ...studentOnly, async (req, res) => {
+  const me = currentUser(req);
+  const teacherId = objectId(req.body?.teacherId, "teacher");
+  const teachesMe = await ClassGroupModel.exists({ students: me._id, teachers: teacherId, archived: false });
+  if (!teachesMe) throw new ApiError(400, "not_your_teacher", "You can only give consent to your own teachers");
+  const existing = await ConsentModel.findOne({ student: me._id, grantee: teacherId, scope: "individual_results", active: true });
+  if (!existing) await ConsentModel.create({ student: me._id, grantee: teacherId, scope: "individual_results" });
+  const teacher = await UserModel.findById(teacherId, { firstName: 1, lastName: 1 }).lean();
+  await log(req, me, "consent.grant", `Consent given to ${teacher?.firstName} ${teacher?.lastName}`);
+  res.status(201).json({ ok: true });
+});
+
+/** DELETE /api/me/consents/:consentId: withdraw consent (kept in history). */
+studentRoutes.delete("/me/consents/:consentId", ...studentOnly, async (req, res) => {
+  const me = currentUser(req);
+  const consent = await ConsentModel.findOne({ _id: objectId(req.params.consentId, "consent"), student: me._id, active: true });
+  if (!consent) throw new ApiError(404, "consent_not_found", "That consent isn't active");
+  consent.active = false;
+  consent.revokedAt = new Date();
+  await consent.save();
+  const teacher = await UserModel.findById(consent.grantee, { firstName: 1, lastName: 1 }).lean();
+  await log(req, me, "consent.revoke", `Consent withdrawn from ${teacher?.firstName} ${teacher?.lastName}`);
+  res.json({ ok: true });
+});
+
+/** GET /api/me/verification-links */
+studentRoutes.get("/me/verification-links", ...studentOnly, async (req, res) => {
+  const links = await VerificationLinkModel.find({ student: currentUser(req)._id }).sort({ createdAt: -1 }).lean();
+  const now = new Date();
+  res.json({
+    links: links.map((l) => ({
+      id: l._id.toString(),
+      label: l.label ?? "",
+      skills: l.disclosedSkills.map((s) => skillLabel(s as SkillKey)),
+      includeAchievements: Boolean(l.includeAchievements),
+      created: formatDate(l.createdAt),
+      expires: l.expiresAt ? formatDate(l.expiresAt) : null,
+      status: l.revokedAt ? "revoked" : l.expiresAt && l.expiresAt < now ? "expired" : "active",
+      views: l.viewCount ?? 0,
+      lastViewed: l.lastViewedAt ? formatDate(l.lastViewedAt) : null,
+    })),
+  });
+});
+
+/** POST /api/me/verification-links { label, skills[], includeAchievements, expiresInDays } */
+studentRoutes.post("/me/verification-links", ...studentOnly, async (req, res) => {
+  const me = currentUser(req);
+  const skills = Array.isArray(req.body?.skills) ? req.body.skills.filter((s: unknown): s is SkillKey => SKILL_KEYS.includes(s as SkillKey)) : [];
+  if (skills.length === 0) throw new ApiError(400, "no_skills", "Choose at least one skill to share");
+  const days = Number(req.body?.expiresInDays ?? 30);
+  if (!Number.isFinite(days) || days < 1 || days > 365) throw new ApiError(400, "invalid_expiry", "Links can last from 1 to 365 days");
+  const { link, code } = await createVerificationLink({
+    student: me._id,
+    disclosedSkills: skills,
+    includeAchievements: Boolean(req.body?.includeAchievements),
+    label: typeof req.body?.label === "string" ? req.body.label.slice(0, 200) : undefined,
+    expiresAt: new Date(Date.now() + days * 86_400_000),
+  });
+  await log(req, me, "verification.create", `Shared ${skills.length} skill${skills.length === 1 ? "" : "s"}${link.label ? ` (${link.label})` : ""}`);
+  res.status(201).json({ id: link._id.toString(), code });
+});
+
+/** POST /api/me/verification-links/:linkId/revoke */
+studentRoutes.post("/me/verification-links/:linkId/revoke", ...studentOnly, async (req, res) => {
+  const me = currentUser(req);
+  const result = await VerificationLinkModel.updateOne(
+    { _id: objectId(req.params.linkId, "link"), student: me._id, revokedAt: { $exists: false } },
+    { $set: { revokedAt: new Date() } },
+  );
+  if (result.matchedCount === 0) throw new ApiError(404, "link_not_found", "That link isn't active");
+  await log(req, me, "verification.revoke", "Revoked a verification link");
+  res.json({ ok: true });
 });

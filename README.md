@@ -1,7 +1,7 @@
 # Digital Skills Wallet
 
 Students sit assessments that measure seven core skills. Successful results become skill coins in a wallet the student owns and can share. Teachers build assessments, mark them and see results. 
-Built for Kanavoogle (IFQ711, Team 01C).
+Built for Kanavoogle (IFQ711, Team 01C): *Agentic AI enabled Authentic Assessments Design and Verification using Digital Skills Wallet*.
 
 - `src/`: React front end (Vite, React 19, Tailwind v4)
 - `server/`: Express API, MongoDB models, Fabric client, scripts ([server/README.md](server/README.md))
