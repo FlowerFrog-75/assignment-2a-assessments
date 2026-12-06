@@ -1,9 +1,5 @@
-// Creates the least-privilege database user the Next.js app connects with.
-//
-// Docker: the official image runs this automatically (as root) the first
-// time the container starts with an empty data volume.
-//
-// Native install (no Docker): run it yourself as the admin user, e.g.
+// Creates the app's least-privilege database user. Docker runs it once, on an
+// empty volume. Without Docker, run it as the admin user:
 //   MONGO_APP_DB=digital_skills_wallet MONGO_APP_USERNAME=dsw_app MONGO_APP_PASSWORD=... \
 //     mongosh "mongodb://dsw_admin@127.0.0.1:27017/admin" mongodb/init/01-create-app-user.js
 

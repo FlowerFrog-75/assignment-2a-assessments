@@ -1,8 +1,4 @@
-// Creates (and removes stale) indexes for every collection so they match the
-// schemas in server/db/models. Run it on every production deploy, because the
-// app does not auto-build indexes when NODE_ENV=production.
-//
-//   pnpm db:indexes
+// pnpm db:indexes: creates missing indexes and removes stale ones.
 import "./load-env";
 import { connectToDatabase, disconnectFromDatabase } from "../db/connect";
 import { allModels } from "../db/models";

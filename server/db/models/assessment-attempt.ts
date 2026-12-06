@@ -22,9 +22,8 @@ const responseSchema = new Schema(
   {
     item: { type: Schema.Types.ObjectId, ref: "AssessmentItem", required: true },
     answer: { type: String, maxlength: 10_000 }, // option key or written response
-    flagged: { type: Boolean, default: false }, // "Flag for review"
+    flagged: { type: Boolean, default: false },
     answeredAt: { type: Date },
-    // Filled in at marking.
     correct: { type: Boolean },
     pointsAwarded: { type: Number, min: 0 },
   },
@@ -62,10 +61,7 @@ export type SkillSummaryRow = {
   assessments: number;
 };
 
-/**
- * One student's sitting of an assessment, from start to results. Students
- * see `result` only after it is released.
- */
+/** Students see `result` only after it is released. */
 const assessmentAttemptSchema = new Schema(
   {
     template: { type: Schema.Types.ObjectId, ref: "AssessmentTemplate", required: true },
@@ -77,9 +73,7 @@ const assessmentAttemptSchema = new Schema(
     questions: { type: [questionSchema], default: [] },
     responses: { type: [responseSchema], default: [] },
     startedAt: { type: Date, default: Date.now },
-    /** When the countdown timer runs out. */
     endsAt: { type: Date },
-    /** Last autosave, used when a student resumes after disconnecting. */
     lastSavedAt: { type: Date },
     submittedAt: { type: Date },
     markedAt: { type: Date },

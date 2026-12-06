@@ -28,8 +28,7 @@ const completedAssessments = [
   { id: '3', title: 'Creative Writing Challenge', subject: 'English', date: 'Oct 2, 2024', score: 73, grade: 'B' },
 ];
 
-// Demo data, shown when the API server isn't running. The live version comes
-// from GET /api/me/dashboard in the same shape.
+// Design preview sample data, same shape as GET /api/me/dashboard.
 const mockDashboard = {
   student: { firstName: 'Jordan', subtitle: 'Wednesday, October 16 · Grade 11 · Room 204' },
   stats: { active: 3, completed: 12, averageScore: 76, badges: 7 },
@@ -59,7 +58,6 @@ export default function StudentDashboard({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] p-6">
-      {/* Header */}
       <div className="mb-6 flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2 mb-1">
@@ -84,7 +82,6 @@ export default function StudentDashboard({ setPage }: Props) {
         </button>
       </div>
 
-      {/* Top stats */}
       <div className="grid grid-cols-4 gap-4 mb-6">
         {[
           { label: 'Active Assessments', value: String(stats.active), icon: '✏️', color: 'text-orange-600', bg: 'bg-orange-50' },
@@ -100,7 +97,6 @@ export default function StudentDashboard({ setPage }: Props) {
         ))}
       </div>
 
-      {/* Skill profile: the core of the wallet, strongest first, with change since the last result */}
       <ChartCard
         className="mb-5"
         title={skillFinding(profileRows)}
@@ -120,7 +116,6 @@ export default function StudentDashboard({ setPage }: Props) {
 
       <div className="grid grid-cols-3 gap-5">
         <div className="col-span-2 flex flex-col gap-5">
-          {/* Active Assessments */}
           <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm">
             <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-[#F0F2F7]">
               <div>
@@ -173,7 +168,6 @@ export default function StudentDashboard({ setPage }: Props) {
 
         </div>
         <div className="flex flex-col gap-5">
-          {/* Completed */}
           <div className="bg-white rounded-xl border border-[#E8EAF0] shadow-sm">
             <div className="flex items-center justify-between px-5 pt-5 pb-4 border-b border-[#F0F2F7]">
               <div>

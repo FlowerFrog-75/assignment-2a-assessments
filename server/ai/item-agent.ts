@@ -1,16 +1,7 @@
-// The agentic question generator.
-//
-//   1. Author agent (tool-use loop): reads approved examples from the item bank,
-//      checks each draft against existing questions, and submits questions one
-//      at a time. Bad submissions are rejected with a reason and retried.
-//   2. Validator agent: a separate call that sees only the finished questions
-//      (never the author's reasoning) and checks the answer key, that there is
-//      one best answer, skill alignment, complexity and age-appropriateness.
-//   3. Revision: questions that fail go back to the author with the
-//      validator's issues, once, and are checked again.
-//   4. Questions that pass are queued for a teacher ("pending review"). Ones
-//      that still fail are kept as drafts with the validator's notes. Nothing
-//      is used in an assessment until a teacher approves it.
+// Question generator. An author agent drafts questions in a tool-use loop, a
+// separate validator (which never sees the author's reasoning) checks them,
+// and failures get one revision. Passing questions wait for a teacher to
+// approve them; the rest are kept as drafts.
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { Types } from "mongoose";
@@ -18,10 +9,9 @@ import { z } from "zod";
 import { SKILLS, SKILL_KEYS, skillLabel, type SkillKey } from "../db/constants";
 import { AssessmentItemModel } from "../db/models";
 import { flawedCopy, offlineVerdict, OFFLINE_POOL, type PoolItem } from "./offline";
-import { addUsage, AiError, aiModel, checkStop, claudeClient, FALLBACK, OFFLINE_MODEL, similarity, type Usage } from "./provider";
+import { addUsage, AiError, aiModel, checkStop, claudeClient, fallbackFor, OFFLINE_MODEL, similarity, validatorModel, type Usage } from "./provider";
 
 export const PROMPT_VERSION = "item-agent-v1";
-const MAX_TURNS = 16;
 
 export type ItemType = "multiple_choice" | "short_response";
 export type Target = { skill: SkillKey; complexity: number; count: number };
@@ -41,7 +31,7 @@ type Draft = {
   type: ItemType;
   prompt: string;
   options: string[];
-  correctOption: string; // "A", "B"... ("" for short response)
+  correctOption: string; // "" for short response
   modelAnswer: string;
   rubric: string;
   points: number;
@@ -176,10 +166,8 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
-/** The parts of the Anthropic client the agent uses (so tests can pass a scripted fake). */
+/** The part of the Anthropic client the agents use, so tests can pass a fake. */
 export type ClaudeClient = Pick<Anthropic, "beta">;
-
-// ------------------------------------------------------------- helpers
 
 function describeTargets(targets: Target[]) {
   return targets.filter((t) => t.count > 0).map((t) => `${t.count} × ${skillLabel(t.skill)} at complexity ${t.complexity}`).join(", ");
@@ -277,19 +265,19 @@ async function save(draft: Draft, verdict: Verdict, request: ItemRequest, reques
   return item._id;
 }
 
-// ------------------------------------------------------------- Claude
-
 async function authorLoop(client: ClaudeClient, firstMessage: string, request: ItemRequest, remaining: Target[], bank: { all: string[]; inSubject: string[] }, log: Log, usage: Usage): Promise<Draft[]> {
   const drafts: Draft[] = [];
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: firstMessage }];
   const left = () => remaining.reduce((t, r) => t + r.count, 0);
+  // Room for a search, a similarity check and a submission per question, plus retries.
+  const maxTurns = 6 + 3 * left();
   let nudges = 0;
 
-  for (let turn = 0; turn < MAX_TURNS && left() > 0; turn++) {
+  for (let turn = 0; turn < maxTurns && left() > 0; turn++) {
     const response = await client.beta.messages.create({
       model: aiModel(),
       max_tokens: 16000,
-      ...FALLBACK,
+      ...fallbackFor(aiModel()),
       system: [{ type: "text", text: AUTHOR_SYSTEM, cache_control: { type: "ephemeral" } }],
       tools: TOOLS,
       tool_choice: { type: "auto" },
@@ -315,7 +303,7 @@ async function authorLoop(client: ClaudeClient, firstMessage: string, request: I
         const complexity = Number(input.complexity);
         let examples = await AssessmentItemModel.find({ status: "approved", subject: request.subject, skill, complexity }).select("+answer").limit(3).lean();
         if (examples.length === 0) examples = await AssessmentItemModel.find({ status: "approved", skill }).select("+answer").limit(3).lean();
-        await log("author", `Read ${examples.length} approved example${examples.length === 1 ? "" : "s"} from the bank (${skillLabel(skill)}, complexity ${complexity}).`);
+        await log("author", `Read ${examples.length} approved example${examples.length === 1 ? "" : "s"} (${skillLabel(skill)}, complexity ${complexity}).`);
         results.push({
           type: "tool_result",
           tool_use_id: call.id,
@@ -341,7 +329,7 @@ async function authorLoop(client: ClaudeClient, firstMessage: string, request: I
       } else if (call.name === "submit_item") {
         const { draft, error } = checkDraft(input, request, remaining, bank.all);
         if (!draft) {
-          await log("author", `Draft rejected by the app's checks: ${error}`);
+          await log("author", `Draft rejected: ${error}`);
           results.push({ type: "tool_result", tool_use_id: call.id, content: error ?? "Rejected", is_error: true });
         } else {
           const target = remaining.find((t) => t.skill === draft.skill && t.complexity === draft.complexity)!;
@@ -361,11 +349,12 @@ async function authorLoop(client: ClaudeClient, firstMessage: string, request: I
 }
 
 async function validate(client: ClaudeClient, drafts: Draft[], request: ItemRequest, log: Log, usage: Usage): Promise<Verdict[]> {
-  await log("validator", `Independently reviewing ${drafts.length} question${drafts.length === 1 ? "" : "s"} (the reviewer doesn't see how they were written).`);
+  await log("validator", `Reviewing ${drafts.length} question${drafts.length === 1 ? "" : "s"} without seeing how they were written.`);
+  const model = validatorModel();
   const response = await client.beta.messages.parse({
-    model: process.env.AI_VALIDATOR_MODEL || aiModel(),
+    model,
     max_tokens: 16000,
-    ...FALLBACK,
+    ...fallbackFor(model),
     system: VALIDATOR_SYSTEM,
     messages: [{ role: "user", content: itemsForReview(drafts, request) }],
     output_config: { format: betaZodOutputFormat(VerdictsSchema), effort: "high" },
@@ -379,8 +368,6 @@ async function validate(client: ClaudeClient, drafts: Draft[], request: ItemRequ
     return v ?? { passed: false, answerKeyCorrect: false, singleBestAnswer: false, skillAlignment: "weak", complexityEstimate: 0, ageAppropriate: false, issues: ["The reviewer returned no verdict."], suggestedFix: "" };
   });
 }
-
-// ------------------------------------------------------------- offline
 
 function poolToDraft(p: PoolItem): Draft {
   return {
@@ -402,20 +389,21 @@ async function offlineRun(request: ItemRequest, requestedBy: Types.ObjectId, log
   const picks: PoolItem[] = [];
   for (const target of request.targets) {
     const candidates = OFFLINE_POOL.filter((p) => p.skill === target.skill && p.complexity === target.complexity && !used.has(p.prompt) && (request.types === "mixed" || p.type === request.types));
-    await log("author", `Read approved examples from the bank (${skillLabel(target.skill)}, complexity ${target.complexity}).`);
+    await log("author", `Read approved examples (${skillLabel(target.skill)}, complexity ${target.complexity}).`);
     if (candidates.length < target.count) {
-      await log("system", `The offline demo has only ${candidates.length} new ${skillLabel(target.skill)} question(s) at complexity ${target.complexity}. Add an API key for unlimited generation.`);
+      const have = candidates.length === 0 ? "no more" : `only ${candidates.length} more`;
+      await log("system", `The offline demo has ${have} ${skillLabel(target.skill)} questions at complexity ${target.complexity}.`);
     }
     picks.push(...candidates.slice(0, target.count));
   }
-  // Draft: the first question is deliberately flawed so the validator has something to catch.
+  // The first draft is deliberately flawed so the review and revision steps have something to do.
   const drafts = picks.map((p, i) => (i === 0 && p.type === "multiple_choice" ? flawedCopy(p) : p));
   for (const [i, d] of drafts.entries()) {
     await log("author", `Checked draft ${i + 1} against ${bank.all.length} existing questions, then drafted it (${skillLabel(d.skill)}, complexity ${d.complexity}).`);
   }
-  if (drafts.length === 0) return { queued: [], drafts: [], usage: { inputTokens: 0, outputTokens: 0 }, model: OFFLINE_MODEL };
+  if (drafts.length === 0) throw new AiError("The offline demo has run out of questions for these skills and levels. Choose others, or add an API key to use Claude.");
 
-  await log("validator", `Independently reviewing ${drafts.length} question${drafts.length === 1 ? "" : "s"}.`);
+  await log("validator", `Reviewing ${drafts.length} question${drafts.length === 1 ? "" : "s"}.`);
   const queued: Types.ObjectId[] = [];
   const kept: Types.ObjectId[] = [];
   for (const [i, d] of drafts.entries()) {
@@ -423,8 +411,8 @@ async function offlineRun(request: ItemRequest, requestedBy: Types.ObjectId, log
     let final = d;
     if (!verdict.passed) {
       await log("validator", `Question ${i + 1} failed: ${verdict.issues.join(" ")}`);
-      final = picks[i]; // the author's revision
-      await log("author", `Revised question ${i + 1} to fix the reviewer's issues.`);
+      final = picks[i];
+      await log("author", `Revised question ${i + 1}.`);
       verdict = offlineVerdict(final, bank.all);
       await log("validator", `Question ${i + 1} ${verdict.passed ? "now passes" : "still fails"} review.`);
     } else {
@@ -436,11 +424,9 @@ async function offlineRun(request: ItemRequest, requestedBy: Types.ObjectId, log
   return { queued, drafts: kept, usage: { inputTokens: 0, outputTokens: 0 }, model: OFFLINE_MODEL };
 }
 
-// ------------------------------------------------------------- entry
-
 export async function generateItems(opts: { request: ItemRequest; requestedBy: Types.ObjectId; log: Log; mode: "claude" | "offline"; client?: ClaudeClient }): Promise<AgentResult> {
   const { request, requestedBy, log } = opts;
-  await log("system", `Asked for ${describeTargets(request.targets)} in ${request.subject}${request.topic ? ` (topic: ${request.topic})` : ""}.`);
+  await log("system", `Request: ${describeTargets(request.targets)} in ${request.subject}${request.topic ? ` (topic: ${request.topic})` : ""}.`);
   if (opts.mode === "offline") return offlineRun(request, requestedBy, log);
 
   const client = opts.client ?? claudeClient();
@@ -461,11 +447,10 @@ export async function generateItems(opts: { request: ItemRequest; requestedBy: T
     await log("validator", v.passed ? `Question ${i + 1} passed review.` : `Question ${i + 1} failed: ${v.issues.join(" ")}`);
   }
 
-  // One round of revisions for anything that failed.
   const failedIdx = verdicts.map((v, i) => (v.passed ? -1 : i)).filter((i) => i >= 0);
   const finals = [...drafts];
   if (failedIdx.length) {
-    await log("author", `Revising ${failedIdx.length} question${failedIdx.length === 1 ? "" : "s"} using the reviewer's feedback.`);
+    await log("author", `Revising ${failedIdx.length} question${failedIdx.length === 1 ? "" : "s"} using the reviewer's notes.`);
     const reviseTargets: Target[] = [];
     for (const i of failedIdx) {
       const t = reviseTargets.find((r) => r.skill === drafts[i].skill && r.complexity === drafts[i].complexity);
@@ -487,7 +472,7 @@ export async function generateItems(opts: { request: ItemRequest; requestedBy: T
     );
     if (revised.length) {
       const reVerdicts = await validate(client, revised, request, log, usage);
-      // Match revisions back to the failed slots by skill and complexity.
+      // Revisions come back in any order; match them to failed slots by skill and complexity.
       for (const [r, draft] of revised.entries()) {
         const slot = failedIdx.find((i) => finals[i] === drafts[i] && drafts[i].skill === draft.skill && drafts[i].complexity === draft.complexity);
         if (slot === undefined) continue;

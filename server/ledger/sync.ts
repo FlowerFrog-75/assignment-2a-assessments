@@ -13,16 +13,10 @@ export type SyncReport = {
 type Progress = (message: string) => void;
 
 /**
- * Writes skill-coin events from MongoDB (walletevents) to the Fabric ledger,
- * then records the transaction ID and block number back on each event
- * (`ledger.status: "committed"`).
- *
- * - Only events that are `pending` or `failed` are sent, unless `resync` is
- *   set (use it after the ledger has been wiped with `fabric:clean`).
- * - Safe to re-run. An event that is already on the ledger is just marked
- *   committed.
- * - Issuances go first, so a revocation never refers to an event the ledger
- *   hasn't seen yet.
+ * Sends `pending` and `failed` wallet events to the ledger (all of them with
+ * `resync`, after `fabric:clean`) and records the transaction and block on each.
+ * Safe to re-run. Issuances go first, so a revocation never refers to an
+ * event the ledger hasn't seen.
  */
 export async function syncWalletEventsToLedger(
   options: { resync?: boolean; onProgress?: Progress } = {},
@@ -73,7 +67,7 @@ export async function syncWalletEventsToLedger(
     } catch (error) {
       const message = describeLedgerError(error);
       if (message.includes("is already on the ledger")) {
-        // Written earlier but MongoDB wasn't updated (e.g. the app crashed in between).
+        // Already on the ledger, but the app stopped before MongoDB was updated.
         const onLedger = await getLedgerEvent(eventId);
         await markCommitted(event._id, onLedger.txId);
         report.alreadyOnLedger += 1;
@@ -89,8 +83,6 @@ export async function syncWalletEventsToLedger(
     }
   };
 
-  // Issuances in parallel batches (the orderer packs them into fewer blocks),
-  // then revocations in order.
   const issued = events.filter((e) => e.type === "issued");
   for (let i = 0; i < issued.length; i += 10) {
     await Promise.all(issued.slice(i, i + 10).map(syncOne));

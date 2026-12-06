@@ -10,7 +10,7 @@ import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } 
 
 const optionSchema = new Schema(
   {
-    key: { type: String, required: true, trim: true, maxlength: 5 }, // "A", "B", ...
+    key: { type: String, required: true, trim: true, maxlength: 5 },
     text: { type: String, required: true, trim: true, maxlength: 1_000 },
   },
   { _id: false },
@@ -19,14 +19,14 @@ const optionSchema = new Schema(
 /** Marking information. Hidden by default so it is never sent to students. */
 const answerSchema = new Schema(
   {
-    correctOption: { type: String, trim: true }, // multiple choice
-    modelAnswer: { type: String, trim: true, maxlength: 5_000 }, // short response
-    rubric: { type: String, trim: true, maxlength: 5_000 }, // short response marking guide
+    correctOption: { type: String, trim: true },
+    modelAnswer: { type: String, trim: true, maxlength: 5_000 },
+    rubric: { type: String, trim: true, maxlength: 5_000 }, // the marking guide
   },
   { _id: false },
 );
 
-/** Details for AI-drafted items: how the item was generated and the AI's own validation check. */
+/** For AI-drafted items: how it was generated and what the validator found. */
 const generationSchema = new Schema(
   {
     model: { type: String, trim: true },
@@ -41,10 +41,6 @@ const generationSchema = new Schema(
   { _id: false },
 );
 
-/**
- * One question in the item bank. Items are tagged by subject, skill and
- * complexity, and templates draw on them through their blueprint.
- */
 const assessmentItemSchema = new Schema(
   {
     subject: { type: String, required: true, trim: true, maxlength: 80 },
@@ -84,7 +80,6 @@ assessmentItemSchema.pre("validate", function () {
     }
   }
 
-  // Educator approval is required before an item can be used.
   if (this.status === "approved" && !this.review?.reviewedBy) {
     this.invalidate("status", "An item can only be approved by a reviewing educator (review.reviewedBy)");
   }

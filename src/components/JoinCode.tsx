@@ -1,5 +1,3 @@
-// The class join code, for teachers and admins: show it, copy it or the
-// join link, turn it on or off, or replace it.
 import { useState } from 'react';
 import { apiSend, ApiRequestError } from '../lib/api';
 import { copyText } from './ui';

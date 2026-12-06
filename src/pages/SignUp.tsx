@@ -1,5 +1,3 @@
-// Sign-up panels shown on the sign-in page: joining with a code (students and
-// staff), and first-time setup of a brand-new installation.
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { apiSend, ApiRequestError } from '../lib/api';
 import { useAuth } from '../lib/auth';

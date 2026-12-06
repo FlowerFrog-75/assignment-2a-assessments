@@ -1,17 +1,6 @@
-// Builds the SAMPLE SCHOOL on an empty installation: an administrator, a
-// teacher and a class of students with a few weeks of results, coins on the
-// blockchain, AI-drafted questions waiting for review, and one assessment left
-// for you to sit live. Every account uses the password "password123" and no 2FA.
-//
-//   pnpm sample:school
-//
-// Sample accounts only work while sample mode is on (the default in
-// development; set SAMPLE_SCHOOL=on to use them on a server). Everything is
-// created through the app's own API (sign-up with codes, sitting assessments,
-// marking, releasing). The only shortcut: the first three assessments are
-// dated over the past five weeks so the trend charts have something to show.
-//
-// It refuses to run on a database that already has accounts.
+// pnpm sample:school: builds a sample school on an empty database through the
+// app's own API. The only shortcut is back-dating the first three assessments
+// so the trend charts have history. Sample accounts need SAMPLE_SCHOOL=on.
 import "./load-env";
 import type { AddressInfo } from "node:net";
 import { createHmac, randomInt } from "node:crypto";
@@ -34,8 +23,6 @@ const { values } = parseArgs({
     "i-understand": { type: "boolean", default: false },
   },
 });
-
-// ------------------------------------------------------------ helpers
 
 let seed = 20261108;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -60,8 +47,6 @@ const step = (text: string) => console.log(`  • ${text}`);
 const password = () => SAMPLE_PASSWORD;
 /** Marks a just-created account as a sample account (simple password, no 2FA). */
 const markSample = (email: string) => UserModel.updateOne({ email }, { $set: { sample: true, mustChangePassword: false } });
-
-// ------------------------------------------------------------ the school
 
 const STUDENTS: { first: string; last: string; base: number; growth: number }[] = [
   { first: "Mia", last: "Chen", base: 0.62, growth: 0.08 }, // the student you sign in as
@@ -107,7 +92,6 @@ async function main() {
     return;
   }
 
-  // Run the real API in this process, on a random local port.
   const app = express();
   app.use(express.json());
   app.use("/api", apiRouter, apiErrorHandler);
@@ -116,7 +100,6 @@ async function main() {
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
   console.log(`\nBuilding the sample school "${values.school}"…`);
 
-  // 1. School and administrator (first-time setup, as in the browser)
   const admin = new Session();
   const adminPassword = password();
   await admin.call("POST", "/signup/setup", { setupCode: await ensureSetupCode(), schoolName: values.school, firstName: "Alex", lastName: "Morgan", email: "admin@sample.school", password: adminPassword });
@@ -125,7 +108,6 @@ async function main() {
   const staffCode = (await admin.call("POST", "/admin/school/staff-code", { enabled: true })).staffCode as string;
   step("School and administrator (Alex Morgan)");
 
-  // 2. Teacher signs up with the staff code
   const teacher = new Session();
   const teacherPassword = password();
   await teacher.call("POST", "/signup", { code: staffCode, firstName: "Sam", lastName: "Rivera", email: "teacher@sample.school", password: teacherPassword });
@@ -133,7 +115,6 @@ async function main() {
   const teacherId = (await teacher.call("GET", "/auth/me")).user.id as string;
   step("Teacher (Sam Rivera) signed up with the staff code");
 
-  // 3. Class, class code, students sign up with it
   const classId = (await admin.call("POST", "/admin/classes", { name: "10 Thinking A", subject: "General Capabilities", yearLevel: 10, term: 4, teacherIds: [teacherId], studentIds: [] })).id as string;
   const classCode = (await teacher.call("POST", `/classes/${classId}/join-code`, { enabled: true })).joinCode as string;
   const students: { first: string; last: string; email: string; password: string; session: Session; base: number; growth: number }[] = [];
@@ -147,19 +128,17 @@ async function main() {
   }
   step(`${students.length} students signed up with class code ${classCode}`);
 
-  // 4. Question bank: starter questions, approved by the teacher
   const { execSync } = await import("node:child_process");
   execSync("pnpm -s db:starter-items", { stdio: "ignore" });
-  for (const item of (await teacher.call("GET", "/items?status=pending_review")).items) {
-    await teacher.call("POST", `/items/${item.id}/review`, { decision: "approve", comments: "Checked for accuracy and level." });
+  for (const item of (await teacher.call("GET", "/teaching/items?status=pending_review")).items) {
+    await teacher.call("POST", `/teaching/items/${item.id}/review`, { decision: "approve", comments: "Checked for accuracy and level." });
   }
-  const answerKey = new Map<string, string>((await teacher.call("GET", "/items?status=approved")).items.map((i: any) => [i.id, i.answer.correctOption]));
+  const answerKey = new Map<string, string>((await teacher.call("GET", "/teaching/items?status=approved")).items.map((i: any) => [i.id, i.answer.correctOption]));
   step("28 starter questions approved by the teacher");
 
-  // 5. Assessments: three in the past (released), one current (to sit live)
   const now = Date.now();
   for (const [t, tpl] of TEMPLATES.entries()) {
-    const templateId = (await teacher.call("POST", "/templates", {
+    const templateId = (await teacher.call("POST", "/teaching/templates", {
       title: tpl.title,
       description: "Skills check-in through General Capabilities tasks.",
       subject: "General Capabilities",
@@ -169,9 +148,9 @@ async function main() {
       durationMinutes: 30,
       blueprint: tpl.rows.map(([skill, complexity, count]) => ({ skill, complexity, count })),
     })).id as string;
-    await teacher.call("POST", `/templates/${templateId}/status`, { status: "published" });
+    await teacher.call("POST", `/teaching/templates/${templateId}/status`, { status: "published" });
     const due = new Date(now + (tpl.weeksAgo === null ? 7 : -tpl.weeksAgo * 7 + 2) * 86_400_000).toISOString().slice(0, 10);
-    await teacher.call("PUT", `/templates/${templateId}/assignments/${classId}`, { dueAt: due });
+    await teacher.call("PUT", `/teaching/templates/${templateId}/assignments/${classId}`, { dueAt: due });
 
     const live = tpl.weeksAgo === null;
     for (const s of students) {
@@ -187,19 +166,17 @@ async function main() {
       }
       await s.session.call("POST", `/me/attempts/${attemptId}/submit`);
       if (live) continue;
-      // The teacher marks written answers
-      const detail = await teacher.call("GET", `/marking/${attemptId}`);
+      const detail = await teacher.call("GET", `/teaching/marking/${attemptId}`);
       const marks: Record<string, number> = {};
       for (const q of detail.questions) if (q.type === "short_response") marks[q.itemId] = Math.max(0, Math.min(q.maxPoints, Math.round(ability * q.maxPoints + (rand() - 0.5))));
-      await teacher.call("POST", `/marking/${attemptId}`, { marks, feedback: FEEDBACK[Math.floor(rand() * FEEDBACK.length)] });
+      await teacher.call("POST", `/teaching/marking/${attemptId}`, { marks, feedback: FEEDBACK[Math.floor(rand() * FEEDBACK.length)] });
     }
     if (live) {
       step(`"${tpl.title}" assigned (due in a week): most of the class has submitted, Mia hasn't started`);
       continue;
     }
-    const ready = (await teacher.call("GET", "/marking")).attempts.filter((a: any) => a.status === "marked").map((a: any) => a.id);
-    await teacher.call("POST", "/marking/release", { ids: ready });
-    // Date this assessment in the past so the trend charts have history.
+    const ready = (await teacher.call("GET", "/teaching/marking")).attempts.filter((a: any) => a.status === "marked").map((a: any) => a.id);
+    await teacher.call("POST", "/teaching/marking/release", { ids: ready });
     const released = new Date(now - tpl.weeksAgo * 7 * 86_400_000);
     const attempts = await AssessmentAttemptModel.find({ _id: { $in: ready } });
     for (const a of attempts) {
@@ -213,21 +190,18 @@ async function main() {
     step(`"${tpl.title}": sat, marked and released ${tpl.weeksAgo} week${tpl.weeksAgo === 1 ? "" : "s"} ago`);
   }
 
-  // 6. Privacy: Mia lets the teacher see her results and shares her skills
   const mia = students[0].session;
   const teachers = (await mia.call("GET", "/me/consents")).teachers;
   await mia.call("POST", "/me/consents", { teacherId: teachers[0].id });
   const link = await mia.call("POST", "/me/verification-links", { label: "Part-time job application", skills: ["analytical-thinking", "research", "critical-thinking", "creativity"], includeAchievements: true, expiresInDays: 90 });
   step("Mia gave her teacher consent and created a verification link");
 
-  // A late joiner with no results yet
   const leoPassword = password();
   await new Session().call("POST", "/signup", { code: classCode, firstName: "Leo", lastName: "Rossi", email: "leo@sample.school", password: leoPassword, yearLevel: 10 });
   await markSample("leo@sample.school");
   students.push({ first: "Leo", last: "Rossi", email: "leo@sample.school", password: leoPassword, session: new Session(), base: 0, growth: 0 });
   step("Leo Rossi joined late (no results yet)");
 
-  // 7. The AI drafts a few questions for the teacher to review
   const job = await teacher.call("POST", "/ai/item-jobs", { subject: "General Capabilities", skills: ["critical-thinking", "creativity"], complexities: [2, 3], count: 4, types: "mixed", yearLevel: 10, topic: "Everyday decisions at school" });
   let aiJob: any = null;
   for (let i = 0; i < 180; i++) {
@@ -238,9 +212,7 @@ async function main() {
   const queuedCount = aiJob?.items?.filter((i: any) => i.status === "pending_review").length ?? 0;
   step(aiJob?.status === "succeeded" ? `AI (${aiJob.mode === "offline" ? "offline demo" : aiJob.model}) drafted and validated questions: ${queuedCount} waiting for the teacher's review` : `AI step skipped: ${aiJob?.error ?? "no result"}`);
 
-  // 8. Write the coins to the blockchain
-  // A network started moments ago can take a little while before both
-  // organisations can endorse, so retry for up to a minute.
+  // A freshly started network can take a minute before both organisations can endorse.
   let ledgerNote = "";
   let committed = 0;
   for (let attempt = 1; attempt <= 6; attempt++) {
@@ -260,7 +232,6 @@ async function main() {
   step(ledgerNote);
   server.close();
 
-  // 9. Summary
   const url = values.url!.replace(/\/$/, "");
   console.log(`\n${"─".repeat(72)}`);
   console.log(`SAMPLE SCHOOL ready: ${values.school}`);

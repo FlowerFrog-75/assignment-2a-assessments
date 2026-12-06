@@ -30,13 +30,9 @@ function stableStringify(value: unknown): string {
 }
 
 /**
- * SHA-256 fingerprint of a released assessment result: the student's
- * answers, marks, per-skill scores and grade. It is written to the ledger
- * when coins are issued. Recomputing it later from MongoDB and comparing
- * shows whether the result has changed since then. The result itself (and
- * any personal data) stays off-chain.
- *
- * Changing these fields changes every hash. Bump `v` if you ever do.
+ * SHA-256 of a released result (answers, marks, skill scores, grade), written
+ * to the ledger with the coins. The result itself stays off-chain.
+ * Changing these fields changes every hash: bump `v` if you do.
  */
 export function computeEvidenceHash(attempt: EvidenceSource, walletId: string): string {
   const result = attempt.result;

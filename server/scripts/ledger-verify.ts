@@ -1,16 +1,9 @@
-// Audits the blockchain against the school database. Read-only: safe to run
-// on a live system at any time (e.g. from cron, or before a customer review).
+// Read-only check that ledger balances and result fingerprints match MongoDB.
+// Exits 1 on any mismatch.
 //
-//   pnpm ledger:verify                  # every student
-//   pnpm ledger:verify DSW-2026-AB-1234 # one wallet
-//   pnpm ledger:verify --probe          # also prove Kanavoogle can't issue coins
-//
-// For each wallet it checks that:
-//   1. the coin balances on the ledger match MongoDB, and
-//   2. every released result that earned coins still has the same SHA-256
-//      fingerprint as the one recorded on the ledger (i.e. nobody has edited
-//      the result since).
-// Exits with code 1 if anything doesn't match.
+//   pnpm ledger:verify                    every student
+//   pnpm ledger:verify DSW-2026-AB-1234   one wallet
+//   pnpm ledger:verify --probe            also check Kanavoogle can't issue coins
 import "./load-env";
 import { SKILL_KEYS, skillLabel } from "../db/constants";
 import { connectToDatabase, disconnectFromDatabase } from "../db/connect";
@@ -58,7 +51,7 @@ async function main() {
     for (const attempt of attempts) {
       const eventIds = events.filter((e) => e.type === "issued" && e.sourceAttempt?.equals(attempt._id)).map((e) => e._id.toString());
       const hash = eventIds.map((id) => recorded.get(id)).find(Boolean);
-      if (!hash) continue; // not on the ledger yet
+      if (!hash) continue;
       if (hash !== computeEvidenceHash(attempt, walletId)) {
         problems += 1;
         const template = await AssessmentTemplateModel.findById(attempt.template, { title: 1 }).lean();

@@ -1,9 +1,9 @@
-// Small helpers that turn database values into what the screens display.
+// Turns database values into what the screens display.
 import { SKILLS, type SkillKey } from "../db/constants";
 
 export const TIME_ZONE = "Australia/Brisbane";
 
-/** Short names used on charts (match the prototype screens). */
+/** Short names used on charts. */
 export const SKILL_SHORT: Record<SkillKey, string> = {
   "analytical-thinking": "Analytical",
   research: "Research",

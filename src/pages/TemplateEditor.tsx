@@ -322,7 +322,8 @@ export default function TemplateEditor({ setPage }: Props) {
                       const result = await apiSend<{ jobId: string }>('POST', `/ai/templates/${form.id}/fill`);
                       setAiJob(result.jobId);
                     } catch (err) {
-                      setNotice({ tone: 'red', text: err instanceof ApiRequestError ? err.message : 'Could not start the AI' });
+                      if (err instanceof ApiRequestError && err.code === 'ai_busy' && typeof err.details.jobId === 'string') setAiJob(err.details.jobId);
+                      else setNotice({ tone: 'red', text: err instanceof ApiRequestError ? err.message : 'Could not start generating' });
                     }
                   }}
                 >
@@ -382,10 +383,8 @@ export default function TemplateEditor({ setPage }: Props) {
       {aiJob && (
         <AgentRun
           jobId={aiJob}
-          onClose={async () => {
-            setAiJob(null);
-            await refreshAvailability(form);
-          }}
+          onFinished={() => void refreshAvailability(form)}
+          onClose={() => setAiJob(null)}
           onReview={() => setPage('item-bank')}
         />
       )}

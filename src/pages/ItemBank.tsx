@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Page } from '../types';
 import { apiSend, ApiRequestError, useApiData } from '../lib/api';
 import { AiBadge, Alert, Badge, Button, Card, EmptyState, Field, Input, Modal, PageHeader, PageStatus, Select, SKILL_OPTIONS, Textarea } from '../components/ui';
-import { AgentRun, GenerateQuestionsModal } from '../components/AiQuestionGenerator';
+import { AgentRun, GenerateQuestionsModal, LatestJobStrip } from '../components/AiQuestionGenerator';
 import { AI_OFF_MESSAGE, useAiStatus } from '../lib/ai';
 
 interface Props { setPage: (p: Page) => void; }
@@ -174,6 +174,7 @@ export default function ItemBank(_: Props) {
   const ai = useAiStatus();
   const [generating, setGenerating] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [jobsVersion, setJobsVersion] = useState(0);
 
   if (!items.ready && !items.error) return <PageStatus error={null} />;
   const aiOff = ai.ready && ai.data.mode === 'off';
@@ -210,7 +211,7 @@ export default function ItemBank(_: Props) {
         eyebrow="Teaching"
         accent="emerald"
         title="Question bank"
-        subtitle="Questions must be approved by a teacher before the assessment engine can put them on a paper."
+        subtitle={aiOff ? `Only approved questions go on papers. ${AI_OFF_MESSAGE}` : 'Only approved questions go on papers.'}
         actions={
           <>
             <span title={aiOff ? AI_OFF_MESSAGE : undefined}>
@@ -220,6 +221,16 @@ export default function ItemBank(_: Props) {
           </>
         }
       />
+      {!jobId && (
+        <LatestJobStrip
+          refreshKey={jobsVersion}
+          onOpen={setJobId}
+          onReview={() => {
+            setStatus('pending_review');
+            items.reload();
+          }}
+        />
+      )}
       <div className="flex flex-wrap gap-2 mb-4">
         {[['', 'All'], ['pending_review', 'Needs review'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['retired', 'Retired']].map(([value, label]) => (
           <button key={value} onClick={() => setStatus(value)} className={`px-3 py-1.5 rounded-full text-sm font-body border ${status === value ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-600 border-[#E8EAF0] hover:bg-gray-50'}`}>
@@ -266,7 +277,7 @@ export default function ItemBank(_: Props) {
               <p className="text-sm text-gray-900 font-body mb-2 whitespace-pre-wrap">{item.prompt}</p>
               {item.ai?.notes && (
                 <p className={`text-xs font-body mb-2 px-3 py-2 rounded-lg ${item.ai.passed ? 'bg-violet-50/60 text-violet-900' : 'bg-amber-50 text-amber-900'}`}>
-                  <strong>Validator agent:</strong> {item.ai.notes}
+                  <strong>AI review:</strong> {item.ai.notes}
                 </p>
               )}
               {item.type === 'multiple_choice' ? (
@@ -337,10 +348,10 @@ export default function ItemBank(_: Props) {
           {reviewing.ai?.notes && (
             <div className="mb-3 rounded-xl border border-violet-200 bg-violet-50/60 px-3 py-2 text-xs font-body text-violet-900">
               <div className="flex items-center gap-2 mb-1"><AiBadge model={reviewing.ai.model} passed={reviewing.ai.passed} /></div>
-              <strong>Validator agent&apos;s review:</strong> {reviewing.ai.notes}
+              <strong>AI review:</strong> {reviewing.ai.notes}
             </div>
           )}
-          <p className="text-xs text-gray-500 font-body mb-3">Check that the question is accurate, fair and age-appropriate, that it really tests <strong>{reviewing.skillLabel}</strong>, and that the answer is right.{reviewing.source === 'ai' ? ' The AI has checked it, but you make the decision.' : ''}</p>
+          <p className="text-xs text-gray-500 font-body mb-3">Check that the question is accurate, fair and age-appropriate, that it really tests <strong>{reviewing.skillLabel}</strong>, and that the answer is right.{reviewing.source === 'ai' ? ' The AI has checked it, but the decision is yours.' : ''}</p>
           <Field label="Comments (optional)"><Textarea value={comments} onChange={(e) => setComments(e.target.value)} rows={2} /></Field>
         </Modal>
       )}
@@ -358,12 +369,14 @@ export default function ItemBank(_: Props) {
       {jobId && (
         <AgentRun
           jobId={jobId}
+          onFinished={items.reload}
           onClose={() => {
             setJobId(null);
-            items.reload();
+            setJobsVersion((n) => n + 1);
           }}
           onReview={() => {
             setJobId(null);
+            setJobsVersion((n) => n + 1);
             setStatus('pending_review');
             items.reload();
           }}

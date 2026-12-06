@@ -1,13 +1,6 @@
-// The offline stand-in: runs the same agent workflow as Claude without an API
-// key, so the workflow can be shown and tested. Everything it produces is
-// labelled "offline-demo" and shown as "Offline demo (not real AI)".
-//
-// - Author: picks questions from a hand-written pool (separate from the starter
-//   bank), covering every skill at every complexity. For each skill it deliberately drafts one flawed version first, so
-//   the validator and revision steps have something real to do.
-// - Validator: genuine rule checks (options, answer key, duplicates, length).
-// - Marking: overlap between the answer and the model answer / marking guide.
-// - Feedback: assembled from the strongest and weakest skills in the result.
+// The offline demo: the same workflow with no API key, using a hand-written
+// question pool, rule-based checks and word-overlap marking. Everything it
+// makes is labelled "Offline demo (not real AI)".
 import type { SkillKey } from "../db/constants";
 import { similarity } from "./provider";
 
@@ -62,7 +55,6 @@ export const OFFLINE_POOL: PoolItem[] = [
   mc("adaptability", 2, "Your sports team's usual coach is away and a new coach changes the training plan. What is the best response?", ["Ignore the new plan", "Give the new plan a fair try and ask questions about the changes", "Quit the team", "Complain to the old coach"], 1),
   mc("adaptability", 3, "Halfway through a science investigation, your equipment breaks. What is the most adaptable approach?", ["Make up the remaining results", "Adjust the method with available equipment, record the change, and explain its effect", "Start a completely different topic", "Stop and hand in what you have"], 1),
   sr("adaptability", "Describe a time you had to change your plans because something unexpected happened. What did you do, and what did you learn about adapting?", "A specific situation, the actions taken (re-planning, asking for help, trying a new approach), and a reflection on what they would do next time.", "1 mark for describing the situation. 1 mark for the actions taken. 1 mark for a thoughtful reflection."),
-  // ---- More questions, so every skill has offline questions at every complexity (1 Recall to 5 Create).
   // Analytical thinking
   mc("analytical-thinking", 1, "A table shows the number of students in each year level: Year 7 has 182, Year 8 has 175, Year 9 has 190 and Year 10 has 168. Which year level is largest?", ["Year 7", "Year 8", "Year 9", "Year 10"], 2),
   mc("analytical-thinking", 2, "The canteen sold 120 pies on Monday and 60 on Friday. A student says pies are only half as popular on Fridays. What else would you need to know to judge this?", ["The price of the pies", "How many students were at school each day and what else was on sale", "The colour of the packaging", "Who cooked the pies"], 1),
@@ -114,7 +106,7 @@ export const OFFLINE_POOL: PoolItem[] = [
   sr("adaptability", "Create a backup plan for a class performance in case the lead performer is sick on the day. Describe at least three parts of the plan and explain how everyone would know what to do.", "Parts such as a rehearsed understudy, scripts on hand, roles that can be adjusted, and a rehearsal of the backup version. Communication through a group message or the teacher, a simple checklist, and a set time to decide.", "1 mark for each part of the plan (max 3). 1 mark for a clear way to communicate the plan.", 5, 4),
 ];
 
-/** A deliberately flawed copy (two identical options), so the validator has something to catch. */
+/** A copy with two identical options, so the review step has something to catch. */
 export function flawedCopy(item: PoolItem): PoolItem {
   if (item.type !== "multiple_choice" || !item.options) return { ...item, rubric: "" };
   const options = [...item.options];
@@ -124,7 +116,7 @@ export function flawedCopy(item: PoolItem): PoolItem {
   return { ...item, options };
 }
 
-/** Rule-based checks: the offline validator. */
+/** Rule-based review. */
 export function offlineVerdict(item: PoolItem, bankPrompts: string[]) {
   const issues: string[] = [];
   if (item.prompt.trim().length < 25) issues.push("The question is too short to be clear.");
@@ -150,7 +142,7 @@ export function offlineVerdict(item: PoolItem, bankPrompts: string[]) {
   };
 }
 
-/** Offline marking: overlap with the model answer and marking guide. */
+/** Marks by word overlap with the model answer and marking guide. */
 export function offlineMarks(questions: { itemId: string; answer: string; modelAnswer: string; rubric: string; maxPoints: number }[]) {
   return questions.map((q) => {
     const answer = q.answer.trim();
@@ -167,7 +159,7 @@ export function offlineMarks(questions: { itemId: string; answer: string; modelA
   });
 }
 
-/** Offline feedback: built from the strongest and weakest skills. */
+/** Feedback built from the strongest and weakest skills. */
 export function offlineFeedback(skills: { skill: string; percent: number }[], percent: number) {
   const sorted = [...skills].sort((a, b) => b.percent - a.percent);
   const best = sorted[0];

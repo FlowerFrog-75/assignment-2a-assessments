@@ -86,9 +86,9 @@ const sampleQuestions = [
     question: 'You have 24 hours to submit a project but discover a critical error in your data. You have three options: (A) Submit as-is and hope no one notices, (B) Request an extension explaining the situation, (C) Work through the night to fix and verify the data. Which approach demonstrates the best decision-making process?',
     skill: 'Decision-Making',
     options: [
-      'Option A — meeting deadlines is always the top priority',
-      'Option B — transparency and risk communication is the responsible choice',
-      'Option C — effort and dedication always produce the best outcomes',
+      'Option A: meeting deadlines is always the top priority',
+      'Option B: transparency and risk communication is the responsible choice',
+      'Option C: effort and dedication always produce the best outcomes',
       'Evaluate the severity of the error, the likelihood of detection, the cost of each option, then choose B or C based on that analysis',
     ],
     correct: 3,
@@ -278,7 +278,6 @@ export default function AssessmentInterface({ setPage }: Props) {
 
   return (
     <div className="min-h-screen bg-[#F8F9FC] flex flex-col">
-      {/* Assessment top bar */}
       <div className="bg-white border-b border-[#E8EAF0] px-6 py-3 flex items-center gap-6">
         <div className="flex items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-purple-500"></div>
@@ -293,7 +292,6 @@ export default function AssessmentInterface({ setPage }: Props) {
           {preview ? 'Preview' : saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved: check your connection' : 'All answers saved'}
         </span>
 
-        {/* Progress */}
         <div className="flex items-center gap-3">
           <span className="text-xs text-gray-400 font-body">{answered}/{questions.length} answered</span>
           <div className="w-32 bg-gray-100 rounded-full h-1.5">
@@ -301,7 +299,6 @@ export default function AssessmentInterface({ setPage }: Props) {
           </div>
         </div>
 
-        {/* Timer */}
         <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg font-mono font-600 text-sm ${isLow ? 'bg-red-50 text-red-600' : 'bg-gray-50 text-gray-700'}`}>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
@@ -310,13 +307,11 @@ export default function AssessmentInterface({ setPage }: Props) {
         </div>
       </div>
 
-      {/* Overall progress bar */}
       <div className="h-1 bg-gray-100">
         <div className="h-1 bg-purple-600 transition-all duration-300" style={{ width: `${progress}%` }}></div>
       </div>
 
       <div className="flex flex-1 overflow-hidden">
-        {/* Question nav sidebar */}
         <div className="w-64 bg-white border-r border-[#E8EAF0] p-4 overflow-y-auto">
           <div className="text-xs font-mono font-600 text-gray-400 uppercase tracking-widest mb-3">Questions</div>
           <div className="grid grid-cols-5 gap-1.5 mb-4">
@@ -362,10 +357,8 @@ export default function AssessmentInterface({ setPage }: Props) {
           </div>
         </div>
 
-        {/* Main question area */}
         <div className="flex-1 overflow-y-auto p-8">
           <div className="max-w-2xl mx-auto">
-            {/* Question header */}
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3">
                 <span className="w-8 h-8 bg-purple-600 text-white rounded-lg flex items-center justify-center font-display font-700 text-sm">
@@ -383,14 +376,12 @@ export default function AssessmentInterface({ setPage }: Props) {
               </button>
             </div>
 
-            {/* Question card */}
             <div className="bg-white rounded-2xl border border-[#E8EAF0] shadow-sm p-7 mb-6">
               <div className="text-xs font-mono text-purple-500 mb-3 uppercase tracking-widest">{q.skill}</div>
               <p className="font-body text-gray-800 text-base leading-relaxed whitespace-pre-wrap">{q.prompt}</p>
               <div className="text-xs text-gray-400 font-body mt-3">{q.points} mark{q.points === 1 ? '' : 's'}</div>
             </div>
 
-            {/* Answer */}
             {q.type === 'multiple_choice' ? (
               <div className="flex flex-col gap-3 mb-8" role="radiogroup">
                 {q.options.map((opt) => {
@@ -431,7 +422,6 @@ export default function AssessmentInterface({ setPage }: Props) {
 
             {error && <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-700 font-body">{error}</div>}
 
-            {/* Navigation */}
             <div className="flex items-center justify-between">
               <button
                 onClick={() => setCurrent(c => Math.max(0, c - 1))}

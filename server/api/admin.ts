@@ -1,5 +1,4 @@
-// Administrators: school settings, user accounts, classes, and oversight of
-// skill coins and the blockchain.
+// Administrators: school settings, accounts, classes, skill coins and the ledger.
 import { randomInt } from "node:crypto";
 import { Router, type Request } from "express";
 import { Types } from "mongoose";
@@ -73,7 +72,6 @@ function temporaryPassword(): string {
   return `${word()}-${word()}-${randomInt(1000, 10000)}-${word()}`;
 }
 
-
 function userRow(u: UserDocument | (Record<string, any> & { _id: Types.ObjectId })) {
   return {
     id: u._id.toString(),
@@ -91,8 +89,6 @@ function userRow(u: UserDocument | (Record<string, any> & { _id: Types.ObjectId 
     created: formatDate(u.createdAt),
   };
 }
-
-// --------------------------------------------------------------- overview
 
 /** GET /api/admin/overview: counts and anything that needs attention. */
 adminRoutes.get("/admin/overview", ...admin, async (_req, res) => {
@@ -119,8 +115,6 @@ adminRoutes.get("/admin/overview", ...admin, async (_req, res) => {
     auditChain: chain.ok ? { ok: true, checked: chain.checked } : { ok: false, checked: chain.checked, brokenAt: chain.brokenAt },
   });
 });
-
-// ----------------------------------------------------------------- school
 
 adminRoutes.get("/admin/school", ...admin, async (_req, res) => {
   const school = await currentSchool();
@@ -170,8 +164,6 @@ adminRoutes.put("/admin/school", ...admin, async (req, res) => {
   await audit(req, me, "school.update", `School settings saved (${school.name})`);
   res.json({ ok: true });
 });
-
-// ------------------------------------------------------------------ users
 
 /** GET /api/admin/users?role=&status=&q= */
 adminRoutes.get("/admin/users", ...admin, async (req, res) => {
@@ -308,8 +300,6 @@ adminRoutes.post("/admin/users/:id/sign-out", ...admin, async (req, res) => {
   res.json({ ok: true });
 });
 
-// ---------------------------------------------------------------- classes
-
 adminRoutes.get("/admin/classes", ...admin, async (req, res) => {
   const filter = req.query.archived === "true" ? {} : { archived: false };
   const classes = await ClassGroupModel.find(filter).sort({ academicYear: -1, name: 1 }).lean();
@@ -376,8 +366,6 @@ adminRoutes.put("/admin/classes/:id", ...admin, async (req, res) => {
   await audit(req, me, "class.update", `Class updated: ${classGroup.name}${classGroup.archived ? " (archived)" : ""}`, { resource: { type: "class", id: classGroup._id.toString() } });
   res.json({ ok: true });
 });
-
-// ----------------------------------------------------- coins and ledger
 
 /** GET /api/admin/wallet-events?status=&q=: every skill coin issued or revoked. */
 adminRoutes.get("/admin/wallet-events", ...admin, async (req, res) => {
