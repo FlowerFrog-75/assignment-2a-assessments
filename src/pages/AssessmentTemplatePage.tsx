@@ -406,12 +406,20 @@ export default function AssessmentTemplatePage({ setPage }: Props) {
                 Launch Assessment
               </button>
 
-              <button
-                onClick={() => setPage('assessment-interface')}
-                className="px-3 py-2 rounded-lg border border-[#E8EAF0] text-gray-500 hover:border-purple-200 hover:text-purple-600 text-xs font-medium font-body transition-all"
-              >
-                Preview
-              </button>
+              {(t.status === 'Draft' || t.status === 'Archived') && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setNotice(null);
+                    selectAttempt('');
+                    selectTemplate(t.id);
+                    setPage('assessment-interface');
+                  }}
+                  className="px-3 py-2 rounded-lg border border-[#E8EAF0] text-gray-500 hover:border-purple-200 hover:text-purple-600 text-xs font-medium font-body transition-all"
+                >
+                  Preview
+                </button>
+              )}
 
               <button
                 onClick={() => openEdit(t)}
