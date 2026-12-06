@@ -3,7 +3,8 @@
 FROM node:20-alpine AS build
 WORKDIR /usr/src/chaincode
 COPY package.json package-lock.json tsconfig.json ./
-RUN npm ci --no-audit --no-fund
+# npm can crash yet exit 0 when the registry is unreachable, so check the install worked.
+RUN npm ci --no-audit --no-fund && test -x node_modules/.bin/tsc || { echo "npm could not install the build tools: check this machine can reach registry.npmjs.org" >&2; exit 1; }
 COPY src ./src
 RUN npm run build && npm prune --omit=dev
 

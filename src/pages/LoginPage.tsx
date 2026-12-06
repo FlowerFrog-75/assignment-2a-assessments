@@ -117,18 +117,18 @@ export default function LoginPage({ setPage }: LoginPageProps) {
 
           <div>
             <div className="font-display font-800 text-white text-4xl leading-tight mb-6">
-              Assess. Learn.<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">Grow.</span>
+              Assessments, results<br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">and a skills wallet.</span>
             </div>
             <p className="text-white/60 text-base font-body leading-relaxed mb-10">
-              A verified skills platform that connects authentic assessments to real outcomes. Build your digital credential portfolio as you learn.
+              Students sit assessments and see their results by skill. Released results become skill coins they can choose to share, and anyone they share with can check them against the ledger.
             </p>
 
             <div className="flex flex-col gap-3">
               {[
-                { color: 'bg-purple-500/20 border-purple-500/30 text-purple-300', icon: '📋', label: 'Authentic Assessment System' },
-                { color: 'bg-orange-500/20 border-orange-500/30 text-orange-300', icon: '🎓', label: 'Student Skills Portfolio' },
-                { color: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300', icon: '📈', label: 'Teacher Analytics Dashboard' },
+                { color: 'bg-orange-500/20 border-orange-500/30 text-orange-300', icon: '🎓', label: 'Students: results, wallet and sharing' },
+                { color: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300', icon: '📋', label: 'Teachers: questions, marking and class results' },
+                { color: 'bg-purple-500/20 border-purple-500/30 text-purple-300', icon: '🏫', label: 'Schools: accounts, audit log and ledger' },
               ].map((item) => (
                 <div key={item.label} className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${item.color}`}>
                   <span className="text-lg">{item.icon}</span>
