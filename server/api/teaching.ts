@@ -297,9 +297,6 @@ teachingRoutes.get("/templates/:id/preview", ...staff, async (req, res) => {
     throw new ApiError(404, "template_not_found", "Assessment template not found");
   }
 
-  if (template.status !== "published") {
-    throw new ApiError(409, "not_published", "Publish this template before previewing it");
-  }
 
   const questions = await buildPaper(template, newSeed());
   const items = await AssessmentItemModel.find(
@@ -351,6 +348,31 @@ teachingRoutes.put("/templates/:id", ...staff, async (req, res) => {
   template.set(fields);
   await template.save();
   await audit(req, me, "template.update", `Template edited: ${template.title}`, { resource: { type: "template", id: template._id.toString() } });
+  res.json({ ok: true });
+});
+
+/** DELETE /api/templates/:id: deletes an unused draft or archived template. */
+teachingRoutes.delete("/templates/:id", ...staff, async (req, res) => {
+  const me = currentUser(req);
+  const template = await editableTemplate(req);
+
+  if (template.status === "published") {
+    throw new ApiError(409, "template_published", "Published assessments cannot be deleted. Archive the assessment first.");
+  }
+
+  if (await AssessmentAttemptModel.exists({ template: template._id })) {
+    throw new ApiError(409, "template_has_attempts", "This assessment cannot be deleted because students have already started or submitted attempts.");
+  }
+
+  const templateId = template._id.toString();
+  const title = template.title;
+
+  await AssessmentTemplateModel.deleteOne({ _id: template._id });
+
+  await audit(req, me, "template.delete", `Deleted assessment: ${title}`, {
+    resource: { type: "template", id: templateId },
+  });
+
   res.json({ ok: true });
 });
 

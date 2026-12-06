@@ -152,6 +152,24 @@ export default function TemplateEditor({ setPage }: Props) {
       setNotice({ tone: 'red', text: err instanceof ApiRequestError ? err.message : 'Could not unassign' });
     }
   };
+  
+  const remove = async () => {
+    if (!window.confirm(`Permanently delete "${form.title}"? This cannot be undone.`)) return;
+
+    setBusy(true);
+    setNotice(null);
+    try {
+      await apiSend('DELETE', `/teaching/templates/${form.id}`);
+      setPage('assessment-template');
+    } catch (err) {
+      setNotice({
+        tone: 'red',
+        text: err instanceof ApiRequestError ? err.message : 'Could not delete assessment',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const duplicate = async () => {
     try {
@@ -185,9 +203,31 @@ export default function TemplateEditor({ setPage }: Props) {
           !isNew && (
             <>
               <Button variant="secondary" onClick={duplicate}>Duplicate</Button>
-              {editable && form.status !== 'published' && <Button accent="emerald" busy={busy} onClick={() => setStatus('published')}>Publish</Button>}
-              {editable && form.status === 'published' && <Button variant="secondary" busy={busy} onClick={() => setStatus('draft')}>Unpublish</Button>}
-              {editable && form.status !== 'archived' && <Button variant="ghost" busy={busy} onClick={() => setStatus('archived')}>Archive</Button>}
+              {editable && form.status === 'archived' && (
+                <Button variant="secondary" busy={busy} onClick={() => setStatus('draft')}>
+                  Unarchive
+                </Button>
+              )}
+              {editable && form.status !== 'archived' && form.status !== 'published' && (
+                <Button accent="emerald" busy={busy} onClick={() => setStatus('published')}>
+                  Publish
+                </Button>
+              )}
+              {editable && form.status !== 'published' && !form.locked && (
+                <Button variant="ghost" busy={busy} onClick={remove}>
+                  Delete
+                </Button>
+              )}
+              {editable && form.status === 'published' && (
+                <Button variant="secondary" busy={busy} onClick={() => setStatus('draft')}>
+                  Unpublish
+                </Button>
+              )}
+              {editable && form.status !== 'archived' && (
+                <Button variant="ghost" busy={busy} onClick={() => setStatus('archived')}>
+                  Archive
+                </Button>
+              )}
             </>
           )
         }
