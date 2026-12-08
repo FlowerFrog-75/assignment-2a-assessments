@@ -66,20 +66,73 @@ mem_gb=$(awk '/MemTotal/ {printf "%d", $2/1024/1024 + 0.5}' /proc/meminfo)
 free_gb=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
 [ "$free_gb" -ge 10 ] || fail "only ${free_gb} GB of disk space is free; at least 20 GB is needed." "Ask your server provider for a bigger disk."
 [ "$free_gb" -ge 20 ] && good "${free_gb} GB disk free" || warn "Only ${free_gb} GB disk free: 20 GB or more is recommended."
-for port in 80 443; do
-  if ss -ltnH "sport = :$port" 2>/dev/null | grep -q .; then
-    fail "another program is already using port $port." "Stop the other web server on this machine (for example: sudo systemctl stop apache2 nginx), then run the installer again."
+IS_WSL=no
+grep -qi microsoft /proc/version 2>/dev/null && IS_WSL=yes
+
+# --- An earlier Digital Skills Wallet (a trial, a test, or an install that didn't finish)? ---
+# It uses the same container names and ports, and its database and blockchain would clash.
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  old_containers="$(docker ps -a --format '{{.Names}}' | grep -E '^dsw-(app|mongodb|fabric)-' || true)"
+  old_volumes="$(docker volume ls -q | grep -E '^dsw-(app|mongodb|fabric)_' || true)"
+  old_networks="$(docker network ls --format '{{.Name}}' | grep -xE 'dsw-fabric|dsw-mongodb_default|dsw-app_web' || true)"
+  if [ -n "$old_containers$old_volumes$old_networks" ]; then
+    lines() { if [ -n "$1" ]; then printf '%s\n' "$1" | wc -l; else echo 0; fi; }
+    step "Found an earlier Digital Skills Wallet on this computer"
+    echo "  It's from a trial or test (for example a ~/dsw folder), or an install that didn't finish."
+    echo "  It uses the same names and ports, so it has to be removed first."
+    echo "  Its accounts, results and blockchain records will be deleted."
+    echo "  ($(lines "$old_containers") containers, $(lines "$old_volumes") data volumes)"
+    [ "$(answer DSW_DELETE_OLD_INSTALL "Type DELETE to remove it" "")" = DELETE ] \
+      || fail "the earlier install is still there. Nothing was changed." "Run the installer again and type DELETE when asked."
+    [ -z "$old_containers" ] || printf '%s\n' "$old_containers" | xargs docker rm -f >>"$LOG" 2>&1 || true
+    [ -z "$old_volumes" ] || printf '%s\n' "$old_volumes" | xargs docker volume rm >>"$LOG" 2>&1 || true
+    [ -z "$old_networks" ] || printf '%s\n' "$old_networks" | xargs docker network rm >>"$LOG" 2>&1 || true
+    # Files a half-finished run of this installer generated for the blockchain.
+    rm -rf "$DIR/fabric/organizations" "$DIR/fabric/channel-artifacts" "$DIR/fabric/packages" "$DIR/fabric/.env" "$DIR/mongodb/.env"
+    if docker ps -a --format '{{.Names}}' | grep -qE '^dsw-(app|mongodb|fabric)-' || docker volume ls -q | grep -qE '^dsw-(app|mongodb|fabric)_'; then
+      fail "part of the earlier install couldn't be removed." "Restart Docker (or the computer) and run the installer again."
+    fi
+    good "Removed it. You can also delete its old folder (for example ~/dsw)."
   fi
+fi
+
+# --- Ports 80 and 443: say exactly what is using them. ---
+command -v ss >/dev/null 2>&1 || run apt-get install -y iproute2 || true
+command -v ss >/dev/null 2>&1 || warn "Couldn't check ports 80 and 443 (the ss tool is missing)."
+for port in 80 443; do
+  line="$(ss -ltnpH "sport = :$port" 2>/dev/null | head -1)"
+  [ -n "$line" ] || continue
+  prog="$(printf '%s' "$line" | grep -o 'users:(("[^"]*"' | cut -d'"' -f2 || true)"
+  pid="$(printf '%s' "$line" | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2 || true)"
+  container=""
+  if command -v docker >/dev/null 2>&1; then
+    container="$(docker ps --filter "publish=$port" --format '{{.Names}}' 2>/dev/null | head -1 || true)"
+  fi
+  if [ -n "$container" ]; then
+    fail "the Docker container \"$container\" is using port $port." "Stop it with: sudo docker stop $container   (so it doesn't start again: sudo docker update --restart=no $container), then run the installer again."
+  fi
+  case "$prog" in
+    apache2|httpd|nginx|caddy|lighttpd)
+      fail "the web server \"$prog\" is using port $port." "Stop it with: sudo systemctl disable --now $prog   then run the installer again." ;;
+  esac
+  hint="Stop that program, or ask whoever set up this computer, then run the installer again."
+  [ "$IS_WSL" = yes ] && hint="$hint On Windows, programs such as IIS, Skype or another copy of Docker can also hold port $port."
+  fail "${prog:-another program}${pid:+ (process $pid)} is using port $port." "$hint"
 done
 good "Ports 80 and 443 are free"
 
 # --- Questions ---
 step "A few questions"
 public_ip="$(curl -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
-echo "  What web address will people use, for example wallet.kanavoogle.com?"
-echo "  Its DNS must point to this server ($public_ip). Leave it blank to use the IP address"
-echo "  instead (browsers will show a certificate warning until you add a web address)."
-DOMAIN="$(answer DSW_DOMAIN "Web address" "")"
+if [ "$IS_WSL" = yes ]; then
+  echo "  This looks like Windows (WSL). Press Enter to use localhost: only this computer can open it."
+  DOMAIN="$(answer DSW_DOMAIN "Web address" "localhost")"
+else
+  echo "  What web address will people use, for example wallet.kanavoogle.com?"
+  echo "  Its DNS must point to this server ($public_ip). Leave it blank to use the IP address"
+  echo "  instead (browsers will show a certificate warning until you add a web address)."
+  DOMAIN="$(answer DSW_DOMAIN "Web address" "")"
+fi
 DOMAIN="${DOMAIN#https://}"; DOMAIN="${DOMAIN#http://}"; DOMAIN="${DOMAIN%%/*}"
 if [ -z "$DOMAIN" ]; then
   DOMAIN="$public_ip"
@@ -210,6 +263,10 @@ cat >/etc/cron.d/dsw-backup <<EOF
 EOF
 run /usr/local/bin/dsw backup && good "First backup made in /var/backups/dsw" || warn "The first backup didn't work. Try: sudo dsw backup"
 good "Nightly backups at 2:30"
+if [ "$IS_WSL" = yes ] && ! pgrep -x cron >/dev/null 2>&1; then
+  warn "On Windows (WSL), nightly backups only run while cron is running: sudo service cron start"
+  warn "Or back up by hand now and then: sudo dsw backup"
+fi
 
 summary="/root/dsw-install-summary.txt"
 cat >"$summary" <<EOF
