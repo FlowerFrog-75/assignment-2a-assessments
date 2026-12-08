@@ -97,6 +97,8 @@ if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
 fi
 
 # --- Ports 80 and 443: say exactly what is using them. ---
+command -v ss >/dev/null 2>&1 || run apt-get install -y iproute2 || true
+command -v ss >/dev/null 2>&1 || warn "Couldn't check ports 80 and 443 (the ss tool is missing)."
 for port in 80 443; do
   line="$(ss -ltnpH "sport = :$port" 2>/dev/null | head -1)"
   [ -n "$line" ] || continue
