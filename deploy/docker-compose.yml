@@ -10,6 +10,9 @@ services:
         APP_VERSION: ${APP_VERSION:-unknown}
     restart: unless-stopped
     init: true
+    # Nothing in the running app may change its own code; scratch files go to /tmp.
+    read_only: true
+    tmpfs: [/tmp]
     env_file: .env
     # Same user that owns fabric/organizations, so the app can read the signing key.
     user: "${APP_UID:-1000}:${APP_GID:-1000}"

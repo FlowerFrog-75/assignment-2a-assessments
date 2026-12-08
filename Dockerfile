@@ -12,7 +12,8 @@ FROM node:22-bookworm-slim
 WORKDIR /app
 ARG APP_VERSION=unknown
 ENV NODE_ENV=production API_PORT=4000 APP_VERSION=$APP_VERSION
-RUN corepack enable && corepack prepare pnpm@10.34.3 --activate
+# No pnpm here on purpose: run scripts with node_modules/.bin/tsx. pnpm would try to
+# reinstall the pruned node_modules before running anything.
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node package.json tsconfig.json ./
