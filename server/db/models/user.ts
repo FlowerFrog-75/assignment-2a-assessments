@@ -1,5 +1,7 @@
 import { USER_ROLES, USER_STATUSES } from "../constants";
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel, tenantContext } from "../tenant";
+import { reserveEmail } from "./account-email";
 
 /**
  * Public half of a user's key pair. Students' keys are generated in the
@@ -82,6 +84,18 @@ const userSchema = new Schema(
   },
 );
 
+// Kanavoogle accounts live only in the platform database, school accounts only in a school's.
+userSchema.pre("validate", function () {
+  const tenant = tenantContext();
+  if (tenant?.kind === "school" && this.role === "kanavoogle") this.invalidate("role", "Kanavoogle accounts can't belong to a school");
+  if (tenant?.kind === "platform" && this.role !== "kanavoogle") this.invalidate("role", "Only Kanavoogle accounts can exist outside a school");
+});
+
+// One account per email across every school and the platform, so sign-in can find the school.
+userSchema.pre("save", async function () {
+  if (this.isNew || this.isModified("email")) await reserveEmail(this.email, this._id);
+});
+
 userSchema.index({ role: 1, lastName: 1, firstName: 1 });
 // Unique wallet IDs. Users without one (teachers, admins) are left out of the index.
 userSchema.index(
@@ -91,4 +105,4 @@ userSchema.index(
 
 export type User = InferSchemaType<typeof userSchema>;
 export type UserDocument = HydratedDocumentFromSchema<typeof userSchema>;
-export const UserModel = model("User", userSchema);
+export const UserModel = scopedModel("User", userSchema, "both");

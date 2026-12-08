@@ -23,6 +23,11 @@ export type Page =
   | 'admin-classes'
   | 'admin-school'
   | 'admin-coins'
-  | 'blockchain-ledger';
+  | 'blockchain-ledger'
+  // Kanavoogle
+  | 'kanavoogle-schools'
+  | 'kanavoogle-status'
+  | 'kanavoogle-ledger'
+  | 'kanavoogle-team';
 
-export type UserRole = 'student' | 'teacher' | 'admin';
+export type UserRole = 'student' | 'teacher' | 'admin' | 'kanavoogle';

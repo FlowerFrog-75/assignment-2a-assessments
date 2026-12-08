@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { SKILL_KEYS, type SkillKey } from "../constants";
-import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, Types, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 // Codes look like "K7Q2-M9XD-4PLA": 60 random bits, short enough to type from a CV.
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols = 5 bits each
@@ -47,7 +48,7 @@ verificationLinkSchema.index({ student: 1, createdAt: -1 });
 
 export type VerificationLink = InferSchemaType<typeof verificationLinkSchema>;
 export type VerificationLinkDocument = HydratedDocumentFromSchema<typeof verificationLinkSchema>;
-export const VerificationLinkModel = model("VerificationLink", verificationLinkSchema);
+export const VerificationLinkModel = scopedModel("VerificationLink", verificationLinkSchema, "school");
 
 /** Returns the code, which is shown to the student once and never stored. */
 export async function createVerificationLink(input: {

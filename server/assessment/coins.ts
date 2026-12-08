@@ -6,8 +6,10 @@ import {
   WalletEventModel,
   appendAuditLog,
   type AssessmentAttemptDocument,
+  forEachSchool,
 } from "../db/models";
 import { describeLedgerError, syncWalletEventsToLedger } from "../ledger";
+import { currentSchoolTenant, platformTenant, withTenant } from "../db/tenant";
 import { COINS_PER_POINT } from "./engine";
 
 function isDuplicate(error: unknown) {
@@ -63,30 +65,36 @@ export async function issueRewards(attempt: AssessmentAttemptDocument, actor?: T
   return { coins: issued, achievements: earned };
 }
 
-// One sync at a time, so a release and the retry timer don't race.
+// One sync at a time, so a release and the retry timer don't race. Each run covers every school.
 let running: Promise<void> | null = null;
 let queued = false;
 
-/** Sends pending wallet events to the ledger in the background. Never throws. */
+async function syncThisSchool(): Promise<void> {
+  const report = await syncWalletEventsToLedger();
+  if (report.committed || report.failed.length) {
+    console.log(`[ledger] ${currentSchoolTenant().slug}: committed ${report.committed}, failed ${report.failed.length}`);
+  }
+  if (report.failed.length) {
+    await appendAuditLog({
+      actorRole: "system",
+      action: "ledger.sync",
+      status: "warning",
+      details: { label: "Blockchain sync", failed: report.failed.length, firstError: report.failed[0]?.error.slice(0, 300) },
+    });
+  }
+}
+
+/** Sends pending wallet events to the ledger in the background, for every school. Never throws. */
 export function syncLedgerSoon(): void {
   if (process.env.LEDGER_SYNC === "off") return;
   if (running) {
     queued = true;
     return;
   }
-  running = (async () => {
+  running = withTenant(platformTenant(), async () => {
     try {
-      const report = await syncWalletEventsToLedger();
-      if (report.committed || report.failed.length) {
-        console.log(`[ledger] committed ${report.committed}, failed ${report.failed.length}`);
-      }
-      if (report.failed.length) {
-        await appendAuditLog({
-          actorRole: "system",
-          action: "ledger.sync",
-          status: "warning",
-          details: { label: "Blockchain sync", failed: report.failed.length, firstError: report.failed[0]?.error.slice(0, 300) },
-        });
+      for (const { tenant, error } of await forEachSchool(syncThisSchool)) {
+        if (error) console.warn(`[ledger] ${tenant.slug}: sync failed:`, describeLedgerError(error));
       }
     } catch (error) {
       console.warn("[ledger] sync failed:", describeLedgerError(error));
@@ -97,19 +105,21 @@ export function syncLedgerSoon(): void {
         syncLedgerSoon();
       }
     }
-  })();
+  });
 }
 
 /** Retries anything not yet on the ledger every few minutes (e.g. after the network was down). */
 export function startLedgerRetryLoop(intervalMs = Number(process.env.LEDGER_RETRY_MS ?? 5 * 60_000)): void {
   if (process.env.LEDGER_SYNC === "off") return;
-  const tick = async () => {
-    try {
-      const waiting = await WalletEventModel.exists({ "ledger.status": { $in: ["pending", "failed"] } });
-      if (waiting) syncLedgerSoon();
-    } catch {
-    }
-  };
-  setTimeout(tick, 15_000).unref();
-  setInterval(tick, intervalMs).unref();
+  const tick = () =>
+    withTenant(platformTenant(), async () => {
+      try {
+        const waiting = await forEachSchool(async () => (await WalletEventModel.exists({ "ledger.status": { $in: ["pending", "failed"] } })) !== null);
+        if (waiting.some((r) => r.result)) syncLedgerSoon();
+      } catch {
+        // Database not reachable yet: try again next time.
+      }
+    });
+  setTimeout(() => void tick(), 15_000).unref();
+  setInterval(() => void tick(), intervalMs).unref();
 }

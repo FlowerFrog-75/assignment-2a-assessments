@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { UserRole } from '../types';
-import { apiGet, apiSend, setPreviewMode, setUnauthorizedHandler } from './api';
+import { apiGet, apiSend, setPreviewMode, setUnauthorizedHandler, closeSchool } from './api';
 
 export interface SessionUser {
   id: string;
@@ -43,6 +43,7 @@ const PREVIEW_USERS: Record<UserRole, SessionUser> = {
   student: { id: 'preview', email: 'student@preview', firstName: 'Jordan', lastName: 'Smith', role: 'student', walletId: 'DSW-2024-JS-1147', yearLevel: 11, twoFactorEnabled: false, twoFactorRequired: false, mustChangePassword: false, setupRequired: false },
   teacher: { id: 'preview', email: 'teacher@preview', firstName: 'Sarah', lastName: 'Chen', role: 'teacher', walletId: null, yearLevel: null, twoFactorEnabled: true, twoFactorRequired: true, mustChangePassword: false, setupRequired: false },
   admin: { id: 'preview', email: 'admin@preview', firstName: 'Alex', lastName: 'Admin', role: 'admin', walletId: null, yearLevel: null, twoFactorEnabled: true, twoFactorRequired: true, mustChangePassword: false, setupRequired: false },
+  kanavoogle: { id: 'preview', email: 'ops@kanavoogle.preview', firstName: 'Kim', lastName: 'Kanavoogle', role: 'kanavoogle', walletId: null, yearLevel: null, twoFactorEnabled: true, twoFactorRequired: true, mustChangePassword: false, setupRequired: false },
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    closeSchool(false);
     const preview = state.status === 'signed-in' && state.preview;
     if (!preview) await apiSend('POST', '/auth/logout').catch(() => undefined);
     setPreviewMode(false);

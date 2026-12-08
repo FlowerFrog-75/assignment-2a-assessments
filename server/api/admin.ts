@@ -1,8 +1,7 @@
 // Administrators: school settings, accounts, classes, skill coins and the ledger.
-import { randomInt } from "node:crypto";
 import { Router, type Request } from "express";
 import { Types } from "mongoose";
-import { USER_ROLES, skillLabel, type SkillKey, type UserRole } from "../db/constants";
+import { SCHOOL_ROLES, skillLabel, type SkillKey, type UserRole } from "../db/constants";
 import {
   AssessmentAttemptModel,
   AssessmentItemModel,
@@ -17,7 +16,7 @@ import {
   type UserDocument,
 } from "../db/models";
 import { currentUser, endAllSessions, requireAuth, requireRole } from "../auth/session";
-import { hashPassword } from "../security/password";
+import { hashPassword, temporaryPassword } from "../security/password";
 import { syncLedgerSoon } from "../assessment/coins";
 import { ApiError } from "./data";
 import { formatCode, newWalletId, staffCodeInfo } from "./signup";
@@ -54,7 +53,7 @@ function optionalInt(value: unknown, field: string, min: number, max: number): n
 function audit(req: Request, me: UserDocument, action: string, label: string, extra: { subjectStudent?: Types.ObjectId; resource?: { type: string; id?: string }; details?: Record<string, unknown> } = {}) {
   return appendAuditLog({
     actor: me._id,
-    actorRole: "admin",
+    actorRole: me.role,
     action,
     resource: extra.resource,
     subjectStudent: extra.subjectStudent,
@@ -63,13 +62,6 @@ function audit(req: Request, me: UserDocument, action: string, label: string, ex
     status: "success",
     details: { label, ...extra.details },
   });
-}
-
-/** A readable temporary password, e.g. "plum-river-4821-kite". Shown to the admin once. */
-const WORDS = "amber,anchor,apple,arrow,aspen,birch,breeze,brook,cedar,cliff,cloud,comet,coral,crane,delta,dune,ember,fern,field,flint,frost,grove,harbor,hazel,heron,island,ivory,jade,kite,lake,larch,lemon,lilac,maple,meadow,mesa,mint,moss,north,oak,ocean,olive,orbit,pearl,pine,plum,prairie,quartz,raven,reef,ridge,river,robin,sage,shore,slate,spruce,stone,summit,swift,thistle,tide,timber,valley,violet,willow,wren".split(",");
-function temporaryPassword(): string {
-  const word = () => WORDS[randomInt(WORDS.length)];
-  return `${word()}-${word()}-${randomInt(1000, 10000)}-${word()}`;
 }
 
 function userRow(u: UserDocument | (Record<string, any> & { _id: Types.ObjectId })) {
@@ -159,6 +151,8 @@ adminRoutes.put("/admin/school", ...admin, async (req, res) => {
     throw new ApiError(400, "invalid_field", "Unknown time zone (use a name like Australia/Brisbane)");
   }
   const school = (await currentSchool()) ?? new SchoolModel();
+  // The wallet prefix is set by Kanavoogle when the school is created: it keeps wallet IDs unique across schools.
+  delete (fields as { walletPrefix?: string }).walletPrefix;
   school.set(fields);
   await school.save();
   await audit(req, me, "school.update", `School settings saved (${school.name})`);
@@ -168,7 +162,7 @@ adminRoutes.put("/admin/school", ...admin, async (req, res) => {
 /** GET /api/admin/users?role=&status=&q= */
 adminRoutes.get("/admin/users", ...admin, async (req, res) => {
   const filter: Record<string, unknown> = {};
-  if (USER_ROLES.includes(req.query.role as UserRole)) filter.role = req.query.role;
+  if (SCHOOL_ROLES.includes(req.query.role as (typeof SCHOOL_ROLES)[number])) filter.role = req.query.role;
   if (req.query.status === "active" || req.query.status === "deactivated") filter.status = req.query.status;
   if (typeof req.query.q === "string" && req.query.q.trim()) {
     const re = { $regex: req.query.q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
@@ -183,7 +177,7 @@ adminRoutes.post("/admin/users", ...admin, async (req, res) => {
   const me = currentUser(req);
   const body = req.body ?? {};
   const role = body.role as UserRole;
-  if (!USER_ROLES.includes(role)) throw new ApiError(400, "invalid_role", "Choose student, teacher or admin");
+  if (!SCHOOL_ROLES.includes(role as (typeof SCHOOL_ROLES)[number])) throw new ApiError(400, "invalid_role", "Choose student, teacher or admin");
   const firstName = text(body.firstName, "First name", { required: true, max: 100 })!;
   const lastName = text(body.lastName, "Last name", { required: true, max: 100 })!;
   const email = text(body.email, "Email", { required: true, max: 254 })!.toLowerCase();
@@ -226,7 +220,7 @@ adminRoutes.patch("/admin/users/:id", ...admin, async (req, res) => {
   if (body.email !== undefined) user.email = text(body.email, "Email", { required: true, max: 254 })!.toLowerCase();
   if (body.yearLevel !== undefined && user.role === "student") user.yearLevel = optionalInt(body.yearLevel, "Year level", 1, 12);
   if (body.role !== undefined && body.role !== user.role) {
-    if (!USER_ROLES.includes(body.role)) throw new ApiError(400, "invalid_role", "Choose student, teacher or admin");
+    if (!SCHOOL_ROLES.includes(body.role)) throw new ApiError(400, "invalid_role", "Choose student, teacher or admin");
     if (user.role === "student" || body.role === "student") {
       throw new ApiError(409, "role_change", "Students can't become staff (or the reverse), because wallets belong to students. Create a separate account instead.");
     }

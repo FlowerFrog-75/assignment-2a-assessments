@@ -26,6 +26,10 @@ import AdminUsers from './pages/AdminUsers';
 import AdminClasses from './pages/AdminClasses';
 import AdminSchool from './pages/AdminSchool';
 import AdminCoins from './pages/AdminCoins';
+import KanavoogleSchools from './pages/KanavoogleSchools';
+import KanavoogleStatus from './pages/KanavoogleStatus';
+import KanavoogleLedger from './pages/KanavoogleLedger';
+import KanavoogleTeam from './pages/KanavoogleTeam';
 
 /** Shared verification links look like https://wallet.school/verify/K7Q2-M9XD-4PLA */
 function isVerifyLink() {
@@ -134,6 +138,10 @@ function Shell() {
       case 'admin-school': return <AdminSchool setPage={setPage} />;
       case 'admin-coins': return <AdminCoins setPage={setPage} />;
       case 'blockchain-ledger': return <LedgerOverview setPage={setPage} />;
+      case 'kanavoogle-schools': return <KanavoogleSchools setPage={setPage} />;
+      case 'kanavoogle-status': return <KanavoogleStatus setPage={setPage} />;
+      case 'kanavoogle-ledger': return <KanavoogleLedger setPage={setPage} />;
+      case 'kanavoogle-team': return <KanavoogleTeam setPage={setPage} />;
       default: return null;
     }
   };

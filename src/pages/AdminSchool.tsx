@@ -119,8 +119,8 @@ export default function AdminSchool(_: Props) {
               {[...new Set([form.timezone, ...TIMEZONES])].map((tz) => <option key={tz} value={tz}>{tz}</option>)}
             </Select>
           </Field>
-          <Field label="Wallet ID prefix" hint={`New wallets look like ${form.walletPrefix || 'DSW'}-${form.academicYear}-JS-4821`}>
-            <Input required maxLength={6} value={form.walletPrefix} onChange={(e) => setForm({ ...form, walletPrefix: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
+          <Field label="Wallet ID prefix" hint={`New wallets look like ${form.walletPrefix || 'DSW'}-${form.academicYear}-JS-4821. Set by Kanavoogle, so every school's is different.`}>
+            <Input readOnly disabled value={form.walletPrefix} />
           </Field>
           {message && <div className="sm:col-span-2"><Alert tone={message.tone}>{message.text}</Alert></div>}
           <div className="sm:col-span-2">

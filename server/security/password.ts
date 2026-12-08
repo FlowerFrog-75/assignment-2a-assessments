@@ -1,4 +1,4 @@
-import { randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
+import { randomBytes, randomInt, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
 
 // scrypt, with parameters from the OWASP Password Storage Cheat Sheet.
 const PARAMS = { N: 2 ** 17, r: 8, p: 1 } as const;
@@ -32,4 +32,11 @@ export async function verifyPassword(password: string, stored: string): Promise<
     expected.length,
   );
   return timingSafeEqual(actual, expected);
+}
+
+/** A readable temporary password, e.g. "plum-river-4821-kite". Shown to the admin once. */
+const WORDS = "amber,anchor,apple,arrow,aspen,birch,breeze,brook,cedar,cliff,cloud,comet,coral,crane,delta,dune,ember,fern,field,flint,frost,grove,harbor,hazel,heron,island,ivory,jade,kite,lake,larch,lemon,lilac,maple,meadow,mesa,mint,moss,north,oak,ocean,olive,orbit,pearl,pine,plum,prairie,quartz,raven,reef,ridge,river,robin,sage,shore,slate,spruce,stone,summit,swift,thistle,tide,timber,valley,violet,willow,wren".split(",");
+export function temporaryPassword(): string {
+  const word = () => WORDS[randomInt(WORDS.length)];
+  return `${word()}-${word()}-${randomInt(1000, 10000)}-${word()}`;
 }

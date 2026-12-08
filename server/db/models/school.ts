@@ -1,4 +1,5 @@
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel, tenantContext } from "../tenant";
 
 /** One per installation. Its ledger identity is the SchoolMSP organisation in fabric/config. */
 const schoolSchema = new Schema(
@@ -23,9 +24,14 @@ const schoolSchema = new Schema(
 
 export type School = InferSchemaType<typeof schoolSchema>;
 export type SchoolDocument = HydratedDocumentFromSchema<typeof schoolSchema>;
-export const SchoolModel = model("School", schoolSchema);
+export const SchoolModel = scopedModel("School", schoolSchema, "school");
 
-/** The school record, or null before an admin has set it up. */
+/** The current school's settings, or null before they exist. Only inside a school. */
 export function currentSchool() {
   return SchoolModel.findOne().sort({ createdAt: 1 });
+}
+
+/** The current school's settings, or null on the platform (Kanavoogle) side. */
+export async function currentSchoolOrNull() {
+  return tenantContext()?.kind === "school" ? currentSchool() : null;
 }

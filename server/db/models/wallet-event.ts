@@ -1,5 +1,6 @@
 import { LEDGER_STATUSES, SKILL_KEYS, WALLET_EVENT_TYPES, type SkillKey } from "../constants";
-import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, Types, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 import { appendOnly } from "../plugins/append-only";
 
 export type SkillBalance = { skill: SkillKey; coins: number };
@@ -60,7 +61,7 @@ walletEventSchema.index(
 
 export type WalletEvent = InferSchemaType<typeof walletEventSchema>;
 export type WalletEventDocument = HydratedDocumentFromSchema<typeof walletEventSchema>;
-export const WalletEventModel = model("WalletEvent", walletEventSchema);
+export const WalletEventModel = scopedModel("WalletEvent", walletEventSchema, "school");
 
 /** Current coin balance per skill for one student (issued minus revoked). */
 export function walletBalances(studentId: Types.ObjectId | string) {

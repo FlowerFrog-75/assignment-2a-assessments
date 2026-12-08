@@ -1,5 +1,6 @@
 import { CONSENT_SCOPES, type ConsentScope } from "../constants";
-import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, Types, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /** Without an active consent, teachers see class results only. Revoking keeps the record. */
 const consentSchema = new Schema(
@@ -27,7 +28,7 @@ consentSchema.index({ grantee: 1, scope: 1, active: 1 });
 
 export type Consent = InferSchemaType<typeof consentSchema>;
 export type ConsentDocument = HydratedDocumentFromSchema<typeof consentSchema>;
-export const ConsentModel = model("Consent", consentSchema);
+export const ConsentModel = scopedModel("Consent", consentSchema, "school");
 
 /** True if the student currently allows `grantee` to see data in `scope`. */
 export async function hasConsent(

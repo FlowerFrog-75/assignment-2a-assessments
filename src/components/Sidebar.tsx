@@ -1,23 +1,26 @@
 import type { Page } from '../types';
 import { useAuth, useUser } from '../lib/auth';
-import { PAGES, SECTIONS, pageTitle, type Section } from '../lib/pages';
+import { PAGES, SECTIONS, canOpen, pageTitle, type Section } from '../lib/pages';
+import { openedSchool } from '../lib/api';
 
 interface SidebarProps {
   currentPage: Page;
   setPage: (page: Page) => void;
 }
 
-const ORDER: Section[] = ['student', 'teaching', 'admin', 'account'];
+const ORDER: Section[] = ['kanavoogle', 'student', 'teaching', 'admin', 'account'];
 
 export default function Sidebar({ currentPage, setPage }: SidebarProps) {
   const user = useUser();
   const { state, signOut } = useAuth();
+  const opened = user.role === 'kanavoogle' ? openedSchool() : null;
   const school = state.status === 'signed-in' ? state.school : null;
+  const subtitle = user.role === 'kanavoogle' ? (opened ? `Kanavoogle · ${opened.name}` : 'Kanavoogle') : (school?.name ?? 'School');
   const initials = `${user.firstName[0] ?? ''}${user.lastName[0] ?? ''}`.toUpperCase();
-  const roleLabel = user.role === 'student' ? `Student${user.yearLevel ? ` · Grade ${user.yearLevel}` : ''}` : user.role === 'teacher' ? 'Teacher' : 'Administrator';
+  const roleLabel = user.role === 'student' ? `Student${user.yearLevel ? ` · Grade ${user.yearLevel}` : ''}` : user.role === 'teacher' ? 'Teacher' : user.role === 'kanavoogle' ? 'Kanavoogle' : 'Administrator';
 
   const entries = (Object.entries(PAGES) as [Exclude<Page, 'login'>, (typeof PAGES)[keyof typeof PAGES]][]).filter(
-    ([, info]) => info.nav && info.roles.includes(user.role),
+    ([id, info]) => info.nav && canOpen(user.role, id),
   );
 
   return (
@@ -27,7 +30,7 @@ export default function Sidebar({ currentPage, setPage }: SidebarProps) {
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 flex items-center justify-center text-sm font-bold">W</div>
           <div className="min-w-0">
             <div className="font-display font-700 text-sm leading-tight">Digital Skills <span className="text-purple-300">Wallet</span></div>
-            <div className="text-[11px] text-white/40 truncate">{school?.name ?? 'School not set up yet'}</div>
+            <div className="text-[11px] text-white/40 truncate">{subtitle}</div>
           </div>
         </div>
       </div>

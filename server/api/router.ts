@@ -8,6 +8,7 @@ import { authRoutes } from "./auth";
 import { signupRoutes } from "./signup";
 import { ApiError } from "./data";
 import { ledgerRoutes } from "./ledger";
+import { platformRoutes } from "./platform";
 import { healthRoutes, publicRoutes } from "./public";
 import { studentRoutes } from "./students";
 import { teacherRoutes } from "./teacher";
@@ -40,6 +41,7 @@ apiRouter.use(requireAppHeader);
 apiRouter.use(loadSession);
 
 apiRouter.use(authRoutes);
+apiRouter.use("/platform", platformRoutes);
 apiRouter.use(signupRoutes);
 apiRouter.use(publicRoutes);
 apiRouter.use(studentRoutes);
@@ -57,6 +59,14 @@ apiRouter.use((_req, res) => {
 export const apiErrorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof ApiError) {
     res.status(error.status).json({ ...error.extra, error: error.code, message: error.message });
+    return;
+  }
+  if (error?.name === "PlatformError") {
+    res.status(error.status ?? 400).json({ error: error.code, message: error.message });
+    return;
+  }
+  if (error?.name === "DuplicateEmailError") {
+    res.status(409).json({ error: "email_taken", message: error.message });
     return;
   }
   if (error?.name === "ValidationError") {

@@ -5,6 +5,7 @@ import "./load-env";
 import { Types } from "mongoose";
 import { connectToDatabase, disconnectFromDatabase } from "../db/connect";
 import { AssessmentItemModel } from "../db/models";
+import { dropTenantData, schoolTenant, withTenant } from "../db/tenant";
 import { generateItems, type ClaudeClient } from "../ai/item-agent";
 import { draftFeedback, suggestMarks } from "../ai/marking-agent";
 import { AiError, checkStop, DEFAULT_MODEL, fallbackFor } from "../ai/provider";
@@ -200,13 +201,18 @@ function stops() {
   check(Object.keys(fallbackFor("claude-haiku-5-5")).length === 0, "no fallback parameter for models that don't support it");
 }
 
+// A throwaway school database, dropped at the end.
+const tenant = schoolTenant({ slug: `aismoke${Date.now().toString(36)}`.slice(0, 20), name: "AI smoke test" });
 await connectToDatabase();
 try {
-  stops();
-  await questionGenerator();
-  await offlineGenerator();
-  await marking();
+  await withTenant(tenant, async () => {
+    stops();
+    await questionGenerator();
+    await offlineGenerator();
+    await marking();
+  });
 } finally {
+  await dropTenantData(tenant).catch((error) => console.warn(`Couldn't remove the test database: ${error.message}`));
   await disconnectFromDatabase();
 }
 console.log(failures ? `\n${failures} check(s) failed.\n` : "\nAll checks passed.\n");

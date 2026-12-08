@@ -6,7 +6,8 @@ import {
   MIN_COMPLEXITY,
   SKILL_KEYS,
 } from "../constants";
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 const optionSchema = new Schema(
   {
@@ -94,4 +95,4 @@ assessmentItemSchema.index({ source: 1, status: 1, createdAt: -1 }); // teacher 
 
 export type AssessmentItem = InferSchemaType<typeof assessmentItemSchema>;
 export type AssessmentItemDocument = HydratedDocumentFromSchema<typeof assessmentItemSchema>;
-export const AssessmentItemModel = model("AssessmentItem", assessmentItemSchema);
+export const AssessmentItemModel = scopedModel("AssessmentItem", assessmentItemSchema, "school");

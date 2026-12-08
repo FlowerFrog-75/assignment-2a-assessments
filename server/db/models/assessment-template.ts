@@ -5,7 +5,8 @@ import {
   SKILL_KEYS,
   TEMPLATE_STATUSES,
 } from "../constants";
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /**
  * One blueprint row: "draw `count` approved items for `skill` at
@@ -94,4 +95,4 @@ assessmentTemplateSchema.index({ title: "text", description: "text" });
 
 export type AssessmentTemplate = InferSchemaType<typeof assessmentTemplateSchema>;
 export type AssessmentTemplateDocument = HydratedDocumentFromSchema<typeof assessmentTemplateSchema>;
-export const AssessmentTemplateModel = model("AssessmentTemplate", assessmentTemplateSchema);
+export const AssessmentTemplateModel = scopedModel("AssessmentTemplate", assessmentTemplateSchema, "school");
