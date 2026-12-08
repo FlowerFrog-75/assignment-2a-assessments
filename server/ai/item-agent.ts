@@ -73,7 +73,7 @@ ${COMPLEXITY_GUIDE}
 
 Quality bar for every question:
 - Clear, plain English suited to the year level; one idea per question; no trick wording.
-- Multiple choice: 4 options, exactly one best answer, plausible distractors that reflect real misconceptions, similar option lengths, no "all of the above".
+- Multiple choice: 4 options, exactly one best answer, plausible distractors that reflect real misconceptions, similar option lengths. Students see the options in a random order, so never write "all of the above", "none of the above", "both A and B" or anything else that depends on order or letters.
 - Short response: worth 2-4 marks, with a model answer and a marking guide that says how each mark is earned.
 - Inclusive, respectful, and free of sensitive or distressing content. No real people or brands.
 - Genuinely tests the stated skill at the stated complexity, set in the stated subject or topic.

@@ -3,20 +3,6 @@ import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from ".
 import { scopedModel, tenantContext } from "../tenant";
 import { reserveEmail } from "./account-email";
 
-/**
- * Public half of a user's key pair. Students' keys are generated in the
- * browser and staff keys come from certificates. The private key never
- * reaches the server.
- */
-const publicKeySchema = new Schema({
-  algorithm: { type: String, required: true, trim: true, maxlength: 50 }, // e.g. "Ed25519", "ECDSA-P256"
-  publicKey: { type: String, required: true, maxlength: 10_000 }, // PEM or base64 SPKI
-  fingerprint: { type: String, required: true, trim: true, maxlength: 200 },
-  purpose: { type: String, enum: ["signing", "staff-certificate"], default: "signing" },
-  createdAt: { type: Date, default: Date.now },
-  revokedAt: { type: Date },
-});
-
 const userSchema = new Schema(
   {
     email: {
@@ -52,7 +38,13 @@ const userSchema = new Schema(
     mustChangePassword: { type: Boolean, default: false },
     failedLogins: { type: Number, default: 0 },
     lockedUntil: { type: Date },
-    publicKeys: { type: [publicKeySchema], default: [] },
+    /** Students: the Ed25519 key that signs what they share (server/security/wallet-key.ts). The private half is encrypted. */
+    walletKey: {
+      publicKey: { type: String, maxlength: 200 }, // base64 SPKI
+      privateKey: { type: String, select: false },
+      fingerprint: { type: String, maxlength: 60 },
+      createdAt: { type: Date },
+    },
     status: { type: String, enum: USER_STATUSES, default: "active" },
     /** Sample-school account (simple password, no 2FA). Only usable while SAMPLE_SCHOOL is on. */
     sample: { type: Boolean, default: false },
@@ -72,6 +64,7 @@ const userSchema = new Schema(
       // Secrets never leave the server, even if a query selected them.
       transform(_doc, ret: Record<string, unknown>) {
         delete ret.passwordHash;
+        delete (ret.walletKey as Record<string, unknown> | undefined)?.privateKey;
         const twoFactor = ret.twoFactor as Record<string, unknown> | undefined;
         if (twoFactor) {
           delete twoFactor.secret;

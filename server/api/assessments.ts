@@ -12,7 +12,7 @@ import {
   type UserDocument,
 } from "../db/models";
 import { currentUser, requireAuth, requireRole } from "../auth/session";
-import { autoMark, buildPaper, computeResult, newSeed } from "../assessment/engine";
+import { autoMark, buildPaper, computeResult, mulberry32, newSeed, seedNumber, shuffle } from "../assessment/engine";
 import { ApiError } from "./data";
 import { formatDate } from "./format";
 
@@ -162,7 +162,8 @@ assessmentRoutes.get("/me/attempts/:attemptId", ...student, async (req, res) => 
         skill: skillLabel(q.skill as SkillKey),
         type: item?.type ?? "multiple_choice",
         prompt: item?.prompt ?? "(This question is no longer available)",
-        options: (item?.options ?? []).map((o) => ({ key: o.key, text: o.text })),
+        // Each student sees the options in their own order, the same on every reload. Keys don't change, so marking doesn't either.
+        options: shuffle(item?.options ?? [], mulberry32(seedNumber(attempt.seed, `options-${q.item.toString()}`))).map((o) => ({ key: o.key, text: o.text })),
         points: q.maxPoints,
         answer: response?.answer ?? "",
         flagged: Boolean(response?.flagged),

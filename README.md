@@ -24,12 +24,25 @@ Then open the web address, sign in as Kanavoogle and add schools. Day to day, `s
 | Role | Signs in with | Can |
 | --- | --- | --- |
 | Kanavoogle | password + 2FA | Add, pause and reactivate schools, reset anyone's password, check every school against the blockchain, see system status. Opens a school to work in it as its administrator would. Not part of any school. |
-| Administrator | password + 2FA | Run their school: settings, accounts and classes, all results, coins, the ledger and the audit log |
-| Teacher | password + 2FA | Approve questions, build and assign assessments, mark and release results, see their classes |
+| Administrator | password + 2FA | Run their school: settings, accounts and classes, all results, coins, the blockchain check and the audit log |
+| Teacher | password + 2FA | Write questions and approve AI-generated ones, build and assign assessments, mark and release results, see their classes |
 | Student | password | Sit assessments, see results and their wallet, manage consent, share skills with a link |
 | Anyone | nothing | Check a shared credential at `/verify/<code>` |
 
 Each school's data is kept in its own database. Everyone signs in at the same address; the email decides the school. Teachers only see a student's individual results with that student's consent. Every time Kanavoogle opens a student's record, the student sees it in their access log.
+
+## Who holds which key
+
+The three groups the system serves (students, schools, local businesses) each use public-key cryptography in their own way, with Kanavoogle as the second signer on the blockchain.
+
+| Group | Key | What it signs |
+| --- | --- | --- |
+| Students | An Ed25519 key pair per student, made with their first share link. The private half is encrypted with `APP_SECRET` | What they share: an employer's page checks the signature in the browser with the public key and shows its fingerprint |
+| Schools | Fabric X.509 certificate, ECDSA P-256 (`SchoolMSP`) | Every coin issued or revoked. Wallet ID prefixes keep schools apart |
+| Kanavoogle | Fabric X.509 certificate, ECDSA P-256 (`KanavoogleMSP`) | Co-signs every coin transaction, so no school can write alone |
+| Local businesses | None needed | They verify: the student's signature, then the coins and result fingerprints on the blockchain |
+
+The ledger holds wallet IDs and result fingerprints, never names. See [fabric/README.md](fabric/README.md).
 
 ## Run it locally
 
@@ -77,7 +90,7 @@ Set the Anthropic API key with `sudo dsw set-ai-key` (or `ANTHROPIC_API_KEY` loc
 | `pnpm db:up` / `db:down` / `db:shell` / `db:logs` / `db:backup` / `db:indexes` | MongoDB |
 | `pnpm kanavoogle:add` | Create a Kanavoogle account |
 | `pnpm account:reset --email <email>` | New temporary password (and 2FA reset) for any account |
-| `pnpm db:starter-items --school <web name>` | Load 28 starter questions into a school, for teachers to approve |
+| `pnpm db:starter-items --school <web name>` | Load 28 starter questions into a school, ready to use |
 | `pnpm sample:school` | Add the sample school |
 | `pnpm fabric:up` / `fabric:down` / `fabric:status` / `fabric:clean` | Fabric network |
 | `pnpm ledger:sync` | Write pending coins to the ledger now, for every school (the app also retries on its own) |

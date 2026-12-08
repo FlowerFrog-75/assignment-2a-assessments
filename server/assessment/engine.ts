@@ -87,8 +87,14 @@ export function gradeFor(percent: number): string {
   return "E";
 }
 
-/** Skill coins for a skill score: 10 coins per mark. */
-export const COINS_PER_POINT = 10;
+/** A question is worth 10 coins per complexity level: 10 at level 1, up to 50 at level 5. */
+export const COINS_PER_COMPLEXITY = 10;
+
+/** Coins earned on one question: its worth, scaled by the share of its marks the student got. */
+export function questionCoins(complexity: number, pointsAwarded: number | null | undefined, maxPoints: number): number {
+  if (!maxPoints || !pointsAwarded) return 0;
+  return Math.round((COINS_PER_COMPLEXITY * complexity * Math.min(pointsAwarded, maxPoints)) / maxPoints);
+}
 
 /** Marks multiple choice; written answers keep the teacher's marks. True once everything has a mark. */
 export async function autoMark(attempt: AssessmentAttemptDocument): Promise<boolean> {
@@ -114,15 +120,16 @@ export async function autoMark(attempt: AssessmentAttemptDocument): Promise<bool
 
 /** Works out the result from the marks. Call once every question is marked. */
 export function computeResult(attempt: AssessmentAttemptDocument, feedback?: string) {
-  const perSkill = new Map<SkillKey, { score: number; maxScore: number }>();
+  const perSkill = new Map<SkillKey, { score: number; maxScore: number; coins: number }>();
   let score = 0;
   let maxScore = 0;
   for (const question of attempt.questions) {
     const points = attempt.responses.find((r) => r.item.equals(question.item))?.pointsAwarded ?? 0;
     const skill = question.skill as SkillKey;
-    const totals = perSkill.get(skill) ?? { score: 0, maxScore: 0 };
+    const totals = perSkill.get(skill) ?? { score: 0, maxScore: 0, coins: 0 };
     totals.score += points;
     totals.maxScore += question.maxPoints;
+    totals.coins += questionCoins(question.complexity, points, question.maxPoints);
     perSkill.set(skill, totals);
     score += points;
     maxScore += question.maxPoints;
@@ -130,7 +137,7 @@ export function computeResult(attempt: AssessmentAttemptDocument, feedback?: str
   const pct = (s: number, m: number) => (m > 0 ? Math.round((s / m) * 100) : 0);
   const skillScores = SKILL_KEYS.filter((k) => perSkill.has(k)).map((skill) => {
     const t = perSkill.get(skill)!;
-    return { skill, score: t.score, maxScore: t.maxScore, percent: pct(t.score, t.maxScore) };
+    return { skill, score: t.score, maxScore: t.maxScore, percent: pct(t.score, t.maxScore), coins: t.coins };
   });
   const percent = pct(score, maxScore);
   return {
@@ -139,7 +146,7 @@ export function computeResult(attempt: AssessmentAttemptDocument, feedback?: str
     percent,
     grade: gradeFor(percent),
     skillScores,
-    coinsAwarded: skillScores.reduce((total, s) => total + Math.round(s.score * COINS_PER_POINT), 0),
+    coinsAwarded: skillScores.reduce((total, s) => total + s.coins, 0),
     feedback: feedback?.trim() || undefined,
   };
 }

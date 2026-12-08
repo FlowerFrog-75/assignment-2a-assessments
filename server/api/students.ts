@@ -1,6 +1,8 @@
 // The student screens (dashboard, wallet, results, sharing) and the teacher's Individual Results screen.
 import { Router, type Request } from "express";
 import { currentUser, requireAuth, requireRole } from "../auth/session";
+import { questionCoins } from "../assessment/engine";
+import { ensureWalletKey } from "../security/wallet-key";
 import { Types } from "mongoose";
 import { SKILL_KEYS, SKILLS, skillLabel, type SkillKey } from "../db/constants";
 import {
@@ -212,12 +214,17 @@ studentRoutes.get("/me/results/latest", requireAuth(), requireRole("student"), a
       };
     }),
     classCount: classmates.length,
-    questionBreakdown: attempt.questions.map((q, i) => ({
-      q: `Q${i + 1}`,
-      skill: SKILLS.find((k) => k.key === q.skill)?.label ?? q.skill,
-      score: attempt.responses.find((r) => r.item.equals(q.item))?.pointsAwarded ?? 0,
-      max: q.maxPoints,
-    })),
+    questionBreakdown: attempt.questions.map((q, i) => {
+      const score = attempt.responses.find((r) => r.item.equals(q.item))?.pointsAwarded ?? 0;
+      return {
+        q: `Q${i + 1}`,
+        skill: SKILLS.find((k) => k.key === q.skill)?.label ?? q.skill,
+        complexity: q.complexity,
+        score,
+        max: q.maxPoints,
+        coins: questionCoins(q.complexity, score, q.maxPoints),
+      };
+    }),
   });
 });
 
@@ -402,9 +409,12 @@ studentRoutes.delete("/me/consents/:consentId", ...studentOnly, async (req, res)
 
 /** GET /api/me/verification-links */
 studentRoutes.get("/me/verification-links", ...studentOnly, async (req, res) => {
-  const links = await VerificationLinkModel.find({ student: currentUser(req)._id }).sort({ createdAt: -1 }).lean();
+  const me = currentUser(req);
+  const links = await VerificationLinkModel.find({ student: me._id }).sort({ createdAt: -1 }).lean();
+  const key = await UserModel.findById(me._id, { "walletKey.fingerprint": 1 }).lean();
   const now = new Date();
   res.json({
+    keyFingerprint: key?.walletKey?.fingerprint ?? null,
     links: links.map((l) => ({
       id: l._id.toString(),
       label: l.label ?? "",
@@ -426,6 +436,7 @@ studentRoutes.post("/me/verification-links", ...studentOnly, async (req, res) =>
   if (skills.length === 0) throw new ApiError(400, "no_skills", "Choose at least one skill to share");
   const days = Number(req.body?.expiresInDays ?? 30);
   if (!Number.isFinite(days) || days < 1 || days > 365) throw new ApiError(400, "invalid_expiry", "Links can last from 1 to 365 days");
+  await ensureWalletKey(me._id); // links are signed with it when an employer opens them
   const { link, code } = await createVerificationLink({
     student: me._id,
     disclosedSkills: skills,

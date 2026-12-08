@@ -81,7 +81,7 @@ export default function AdminCoins({ setPage }: Props) {
         subtitle="Every coin issued or revoked. Coins are recorded in MongoDB and on the Hyperledger Fabric blockchain."
         actions={
           <>
-            <Button variant="secondary" onClick={() => setPage('blockchain-ledger')}>Open ledger</Button>
+            <Button variant="secondary" onClick={() => setPage('blockchain-ledger')}>Blockchain check</Button>
             <Button accent="blue" busy={busy} onClick={sync}>Retry blockchain sync</Button>
           </>
         }

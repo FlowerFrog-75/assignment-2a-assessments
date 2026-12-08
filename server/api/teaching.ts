@@ -152,12 +152,21 @@ function itemFields(body: Record<string, unknown>) {
   };
 }
 
-/** POST /items: a new question, pending review. */
+/** Written answers are marked against a model answer or guide, so a question needs one before it goes on papers. */
+function requireMarkingGuide(fields: ReturnType<typeof itemFields>) {
+  if (fields.type === "short_response" && !fields.answer.modelAnswer && !fields.answer.rubric) {
+    throw new ApiError(400, "invalid_answer", "Add a model answer or marking guide: written answers are marked against it");
+  }
+}
+
+/** POST /items: a question written by staff. It can go on papers straight away. */
 teachingRoutes.post("/items", ...staff, async (req, res) => {
   const me = currentUser(req);
-  const item = await AssessmentItemModel.create({ ...itemFields(req.body ?? {}), source: "teacher", status: "pending_review", createdBy: me._id });
+  const fields = itemFields(req.body ?? {});
+  requireMarkingGuide(fields);
+  const item = await AssessmentItemModel.create({ ...fields, source: "teacher", status: "approved", createdBy: me._id });
   await audit(req, me, "item.create", `Question added (${item.subject}, ${skillLabel(item.skill as SkillKey)})`, { resource: { type: "item", id: item._id.toString() } });
-  res.status(201).json({ id: item._id.toString() });
+  res.status(201).json({ id: item._id.toString(), status: item.status });
 });
 
 /** PUT /items/:id. Questions already used in a paper can't change; retire and replace them instead. */
@@ -168,10 +177,14 @@ teachingRoutes.put("/items/:id", ...staff, async (req, res) => {
   if (await AssessmentAttemptModel.exists({ "questions.item": item._id })) {
     throw new ApiError(409, "item_in_use", "Students have already answered this question, so it can't be edited. Retire it and add a new one instead.");
   }
-  item.set({ ...itemFields(req.body ?? {}), status: "pending_review", review: undefined });
+  // An AI question a teacher hasn't approved yet still needs approving; anything else stays usable.
+  const fields = itemFields(req.body ?? {});
+  const status = item.source === "ai" && item.status !== "approved" ? "pending_review" : "approved";
+  if (status === "approved") requireMarkingGuide(fields);
+  item.set({ ...fields, status, review: status === "approved" ? item.review : undefined });
   await item.save();
-  await audit(req, me, "item.update", "Question edited (back to review)", { resource: { type: "item", id: item._id.toString() } });
-  res.json({ ok: true });
+  await audit(req, me, "item.update", status === "approved" ? "Question edited" : "AI question edited (still needs approving)", { resource: { type: "item", id: item._id.toString() } });
+  res.json({ ok: true, status });
 });
 
 /** POST /items/:id/review { decision: "approve" | "reject", comments } */

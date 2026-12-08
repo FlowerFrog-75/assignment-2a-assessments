@@ -22,10 +22,12 @@ import { platformTenant, schoolTenant, withTenant } from "../db/tenant";
 import { currentUser, endAllSessions, requireAuth, requireRole, sampleModeEnabled } from "../auth/session";
 import { createKanavoogleUser, createSchool, resetAccount } from "../platform/accounts";
 import { auditSchoolLedger } from "../platform/ledger-audit";
-import { describeLedgerError, getChainInfo } from "../ledger";
+import { describeLedgerError, getChainInfo, getRecentBlocks } from "../ledger";
 import { aiStatus } from "../ai/provider";
 import { ApiError } from "./data";
 import { formatTimestamp } from "./format";
+
+const CHAIN_BLOCKS_CHECKED = 20;
 
 export const platformRoutes = Router();
 platformRoutes.use((_req, _res, next) => withTenant(platformTenant(), () => next()));
@@ -247,9 +249,12 @@ async function readBackupStatus(): Promise<{ at: string; ok: boolean; size?: str
 
 /** GET /platform/ledger: the blockchain, and each school's records checked against Kanavoogle's copy of it. */
 platformRoutes.get("/ledger", ...kanavoogle, async (_req, res) => {
-  let chain: { ok: boolean; blocks?: number; message?: string };
+  let chain: { ok: boolean; blocks?: number; linksChecked?: number; intact?: boolean; message?: string };
   try {
-    chain = { ok: true, blocks: (await getChainInfo("kanavoogle")).height };
+    // Recompute the newest blocks' hashes and check each links to the one before.
+    const [info, recent] = await Promise.all([getChainInfo("kanavoogle"), getRecentBlocks(CHAIN_BLOCKS_CHECKED + 1, "kanavoogle")]);
+    const links = recent.slice(0, -1).map((block, i) => block.previousHash === recent[i + 1].hash);
+    chain = { ok: true, blocks: info.height, linksChecked: links.length, intact: recent[0]?.hash === info.currentBlockHash && links.every(Boolean) };
   } catch (error) {
     chain = { ok: false, message: describeLedgerError(error) };
   }

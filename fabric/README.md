@@ -48,7 +48,7 @@ The `skillcoin` chaincode (`chaincode/skillcoin`, TypeScript) runs as a service,
 2. The sync computes a SHA-256 of the result (answers, marks, skill scores, grade) and submits `IssueCoins` through the school's peer. The gateway collects Kanavoogle's endorsement and waits for the block.
 3. The event is marked `committed` with its transaction ID and block number. Re-running is safe.
 
-The app side is in `server/ledger`. The admin **Blockchain Ledger** page shows both organisations, a wallet read from the ledger, each result checked against its hash, and the blocks with their hashes recomputed.
+The app side is in `server/ledger`. A school admin's **Blockchain Check** page compares a student's coins and result fingerprints with the ledger. Kanavoogle's **Blockchain Check** does the same for every school, reading Kanavoogle's own copy, and recomputes the newest blocks' hashes to check the chain links.
 
 ## Files
 

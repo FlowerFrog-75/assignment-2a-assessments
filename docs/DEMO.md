@@ -43,7 +43,7 @@ Open three browser sessions (cookies are shared per profile) and use the **Try t
 1. **Dashboard**: her strongest skill and what to work on, against the four levels.
 2. **My Assessments → Term Check-in → Start**: answer a few questions, flag one, point out the autosave and timer, then **Submit**.
 3. **Results**: pick an earlier result. Skills against the class, each question, teacher feedback.
-4. **Skills Wallet**: 10 coins per mark, each recorded on the ledger.
+4. **Skills Wallet**: each question earns 10 coins per complexity level (a level 5 question is worth 50), totalled per skill and recorded on the ledger. The result page shows the coins for each answer.
 5. **Sharing & Privacy**: her teacher is **Allowed**. Links for employers show only the skills she picks.
 
 **Teacher (8 min)**
@@ -63,12 +63,12 @@ Open three browser sessions (cookies are shared per profile) and use the **Try t
 14. **Users** and **Classes**: create accounts, import a list, or share sign-up codes.
 15. **School Settings → AI assistant**: the switch that allows AI marking help.
 16. **Skill Coins**: Mia's new coins with their block numbers. Revoking adds an entry; the original stays.
-17. **Blockchain Ledger**: two organisations, both sign every coin, each result checked against its hash.
+17. **Blockchain Check**: Mia's coins on the blockchain match the school's records, and each result is unchanged since its coins were recorded. **Check every student** does the whole school.
 18. **Audit Log**: the refused view of Noah, and every AI request.
 
 **Employer (1 min)**
 
-19. Open Mia's verification link in a private window. Only her chosen skills, checked live against the ledger.
+19. Open Mia's verification link in a private window. Only her chosen skills, checked live against the ledger, and signed with Mia's own wallet key: the browser checks the signature, and **Signature details** shows the key's fingerprint and exactly what was signed.
 
 Optional: open `http://localhost:8443/join/<class code>` in a private window, sign up a student, and show them in Class Results.
 
@@ -82,9 +82,9 @@ Optional: open `http://localhost:8443/join/<class code>` in a private window, si
 ## Common questions
 
 - **Does the AI mark students?** No. It suggests; the teacher decides and saves. Multiple choice is marked without AI.
-- **Can a bad AI question reach students?** No. A second agent reviews each one, failures stay as drafts, and a teacher approves every question.
+- **Can a bad AI question reach students?** No. A second agent reviews each one, failures stay as drafts, and a teacher approves every AI question. Questions teachers write themselves can be used straight away.
 - **What does the AI see?** The request and approved example questions. For marking: the question, guide and answer text, with no name or ID, and only if the admin turned it on.
-- **Can the school change results later?** The ledger holds each result's hash, so the Ledger page, `pnpm ledger:verify` and the employer's link would all show the change.
+- **Can the school change results later?** The ledger holds each result's hash, so the Blockchain Check page, `pnpm ledger:verify` and the employer's link would all show the change.
 - **Why Fabric, not Ethereum?** Only known organisations take part, no fees, nothing public. Student data stays off the ledger.
 - **Is it hosted?** No. It runs on the school's server. The only outside service is the AI provider, when a key is set.
 - **Is the history real?** The past assessments were sat, marked and released through the app, then back-dated so the charts have history.

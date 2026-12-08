@@ -36,7 +36,7 @@ export const PAGES: Record<Exclude<Page, 'login'>, PageInfo> = {
   'admin-users': { title: 'Users', section: 'admin', icon: '👥', roles: ['admin'], nav: true },
   'admin-classes': { title: 'Classes', section: 'admin', icon: '🗂️', roles: ['admin'], nav: true },
   'admin-coins': { title: 'Skill Coins', section: 'admin', icon: '🪙', roles: ['admin'], nav: true },
-  'blockchain-ledger': { title: 'Blockchain Ledger', section: 'admin', icon: '⛓️', roles: ['admin'], nav: true },
+  'blockchain-ledger': { title: 'Blockchain Check', section: 'admin', icon: '⛓️', roles: ['admin'], nav: true },
   'admin-school': { title: 'School Settings', section: 'admin', icon: '⚙️', roles: ['admin'], nav: true },
 
   'kanavoogle-schools': { title: 'Schools', section: 'kanavoogle', icon: '🏫', roles: ['kanavoogle'], nav: true },

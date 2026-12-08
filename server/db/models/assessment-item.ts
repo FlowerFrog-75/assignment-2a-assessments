@@ -81,8 +81,9 @@ assessmentItemSchema.pre("validate", function () {
     }
   }
 
-  if (this.status === "approved" && !this.review?.reviewedBy) {
-    this.invalidate("status", "An item can only be approved by a reviewing educator (review.reviewedBy)");
+  // AI output reaches papers only through a teacher's approval. Questions people wrote are approved when saved.
+  if (this.status === "approved" && this.source === "ai" && !this.review?.reviewedBy) {
+    this.invalidate("status", "An AI-generated question can only be approved by a teacher (review.reviewedBy)");
   }
   if (this.status === "approved" && this.isSelected("answer") && !this.answer) {
     this.invalidate("answer", "An approved item needs marking information");

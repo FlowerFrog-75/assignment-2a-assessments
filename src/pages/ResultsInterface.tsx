@@ -18,14 +18,12 @@ const skillResults = [
 ];
 
 const questionBreakdown = [
-  { q: 'Q1', score: 10, max: 10 },
-  { q: 'Q2', score: 8, max: 10 },
-  { q: 'Q3', score: 10, max: 10 },
-  { q: 'Q4', score: 6, max: 10 },
-  { q: 'Q5', score: 9, max: 10 },
-  { q: 'Q6', score: 7, max: 10 },
-  { q: 'Q7', score: 10, max: 10 },
-  { q: 'Q8', score: 5, max: 10 },
+  { q: 'Q1', skill: 'Critical Thinking', complexity: 2, score: 1, max: 1, coins: 20 },
+  { q: 'Q2', skill: 'Analytical Thinking', complexity: 3, score: 1, max: 1, coins: 30 },
+  { q: 'Q3', skill: 'Research', complexity: 1, score: 0, max: 1, coins: 0 },
+  { q: 'Q4', skill: 'Critical Thinking', complexity: 4, score: 2, max: 3, coins: 27 },
+  { q: 'Q5', skill: 'Decision-Making', complexity: 3, score: 1, max: 1, coins: 30 },
+  { q: 'Q6', skill: 'Creativity', complexity: 2, score: 1, max: 2, coins: 10 },
 ];
 
 // Design preview sample data, same shape as GET /api/me/results/latest.
@@ -37,7 +35,7 @@ const mockResult = {
   grade: 'B+',
   timeTaken: '38 min',
   timeRemaining: '7 min remaining',
-  coinsEarned: 128,
+  coinsEarned: 117,
   skillResults,
   questionBreakdown,
   attempts: [] as { id: string; title: string; date: string }[],
@@ -125,7 +123,7 @@ export default function ResultsInterface({ setPage }: Props) {
               hasClass
                 ? { label: 'Class average', value: `${classAvg}%`, sub: vsClass > 0 ? `You’re ${vsClass} points above` : vsClass < 0 ? `You’re ${-vsClass} points below` : 'Same as the class' }
                 : { label: 'Class average', value: '—', sub: 'Shown once more of your class have results' },
-              { label: 'Skill coins earned', value: `+${coinsEarned}`, sub: '10 coins per mark' },
+              { label: 'Skill coins earned', value: `+${coinsEarned}`, sub: '10 × each question’s complexity' },
               { label: 'Time taken', value: timeTaken, sub: timeRemaining },
             ].map((m) => (
               <div key={m.label}>
@@ -184,21 +182,24 @@ export default function ResultsInterface({ setPage }: Props) {
         <ChartCard
           className="col-span-2"
           title={`${earned} of ${possible} marks · ${fullMarks} of ${questionBreakdown.length} questions fully correct`}
-          subtitle="Each question, in the order you answered them."
+          subtitle="Each question, in the order you answered them. A question is worth 10 coins per complexity level (level 1 = 10, level 5 = 50); part marks earn part of it."
         >
           <ul className="flex flex-col gap-1.5 font-body">
             {questionBreakdown.map((q) => {
               const full = q.score >= q.max;
               const none = q.score === 0;
               return (
-                <li key={q.q} className="grid items-center gap-3" style={{ gridTemplateColumns: '2.25rem minmax(7rem, 10rem) 1fr 4.5rem' }}>
+                <li key={q.q} className="grid items-center gap-3" style={{ gridTemplateColumns: '2.25rem minmax(7rem, 10rem) 1fr 4.5rem 4.5rem' }}>
                   <span className="text-xs font-semibold text-gray-500 tabular-nums">{q.q}</span>
-                  <span className="text-xs text-gray-600 truncate">{'skill' in q ? (q as { skill: string }).skill : ''}</span>
+                  <span className="text-xs text-gray-600 truncate" title={`Complexity ${q.complexity}`}>{q.skill} · L{q.complexity}</span>
                   <div className="h-2.5 rounded-full bg-gray-100 overflow-hidden" aria-hidden="true">
                     <div className="h-full rounded-r bg-[#7c3aed]" style={{ width: `${(q.score / q.max) * 100}%` }} />
                   </div>
                   <span className="text-xs tabular-nums text-right text-gray-700 whitespace-nowrap">
                     {q.score}/{q.max} <span aria-label={full ? 'correct' : none ? 'incorrect' : 'partly correct'}>{full ? '✓' : none ? '✗' : '◐'}</span>
+                  </span>
+                  <span className={`text-xs tabular-nums text-right whitespace-nowrap ${q.coins ? 'text-amber-700 font-semibold' : 'text-gray-400'}`}>
+                    {q.coins ? `+${q.coins} coins` : '0 coins'}
                   </span>
                 </li>
               );

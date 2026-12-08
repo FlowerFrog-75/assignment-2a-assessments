@@ -384,7 +384,7 @@ export default function AssessmentInterface({ setPage }: Props) {
 
             {q.type === 'multiple_choice' ? (
               <div className="flex flex-col gap-3 mb-8" role="radiogroup">
-                {q.options.map((opt) => {
+                {q.options.map((opt, position) => {
                   const chosen = answers[q.itemId] === opt.key;
                   return (
                     <button
@@ -399,7 +399,7 @@ export default function AssessmentInterface({ setPage }: Props) {
                       <div className={`flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center text-xs font-display font-700 mt-0.5 ${
                         chosen ? 'border-purple-500 bg-purple-500 text-white' : 'border-gray-300 text-gray-400'
                       }`}>
-                        {opt.key}
+                        {String.fromCharCode(65 + position)}
                       </div>
                       <span className={`font-body text-sm leading-relaxed ${chosen ? 'text-purple-900 font-medium' : 'text-gray-700'}`}>{opt.text}</span>
                     </button>

@@ -92,7 +92,7 @@ export default function AdminOverview({ setPage }: Props) {
           </ul>
           <div className="flex gap-2 mt-4">
             <Button variant="secondary" onClick={() => setPage('admin-coins')}>Skill coins</Button>
-            <Button variant="secondary" onClick={() => setPage('blockchain-ledger')}>Ledger</Button>
+            <Button variant="secondary" onClick={() => setPage('blockchain-ledger')}>Blockchain check</Button>
           </div>
         </Card>
         <Card>
