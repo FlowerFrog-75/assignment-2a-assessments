@@ -17,7 +17,8 @@ record() {
   printf '{"at":"%s","ok":%s,"folder":"%s","size":"%s"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$dir" "${2:-}" > "$status_dir/last-backup.json"
   chmod 644 "$status_dir/last-backup.json"
 }
-trap 'record false; echo "Backup FAILED. Run: sudo dsw status" >&2' ERR
+# A half-written backup is removed, so `dsw restore` never picks it.
+trap 'record false; rm -rf "$dir"; echo "Backup FAILED. Run: sudo dsw status" >&2' ERR
 
 "$repo/mongodb/backup.sh" "$dir" >/dev/null
 tar -czf "$dir/fabric-organizations.tar.gz" -C "$repo/fabric" organizations
