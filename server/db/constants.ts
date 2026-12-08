@@ -16,8 +16,11 @@ export function skillLabel(key: SkillKey): string {
   return SKILLS.find((skill) => skill.key === key)?.label ?? key;
 }
 
-export const USER_ROLES = ["student", "teacher", "admin"] as const;
+/** "kanavoogle": Kanavoogle staff. They live in the platform database, not in a school. */
+export const USER_ROLES = ["student", "teacher", "admin", "kanavoogle"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+/** The roles a school can give its own people. */
+export const SCHOOL_ROLES = ["student", "teacher", "admin"] as const;
 
 export const USER_STATUSES = ["active", "deactivated"] as const;
 

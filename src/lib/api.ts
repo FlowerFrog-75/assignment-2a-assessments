@@ -44,6 +44,9 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (method !== 'GET') headers['X-Requested-With'] = 'dsw'; // the server's CSRF check
     if (body !== undefined) headers['Content-Type'] = 'application/json';
+    // Kanavoogle staff working in a school: the server only honours this for Kanavoogle accounts.
+    const school = openedSchool();
+    if (school) headers['X-School'] = school.slug;
     const response = await fetch(`${API_BASE}/api${path}`, {
       method,
       signal,
@@ -222,3 +225,32 @@ export const selectedTemplate = () => recall('dsw:template');
 /** A released result the student chose to view. */
 export const selectResult = (attemptId: string) => remember('dsw:result', attemptId);
 export const selectedResult = () => recall('dsw:result');
+
+/** The school a Kanavoogle user has opened (kept for this browser tab). */
+export function openedSchool(): { slug: string; name: string } | null {
+  try {
+    const value = JSON.parse(recall('dsw:school') ?? 'null');
+    return value && typeof value.slug === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Opens a school as Kanavoogle and reloads, so every page loads that school's data. */
+export function openSchool(slug: string, name: string) {
+  remember('dsw:school', JSON.stringify({ slug, name }));
+  window.location.hash = '/admin-overview';
+  window.location.reload();
+}
+
+export function closeSchool(reload = true) {
+  try {
+    sessionStorage.removeItem('dsw:school');
+  } catch {
+    // Storage unavailable (private mode).
+  }
+  if (reload) {
+    window.location.hash = '/kanavoogle-schools';
+    window.location.reload();
+  }
+}

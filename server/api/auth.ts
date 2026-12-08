@@ -1,7 +1,8 @@
 // Sign-in, sign-out, password change and 2FA (required for teachers and admins).
 import { Router, type Request } from "express";
 import QRCode from "qrcode";
-import { UserModel, appendAuditLog, currentSchool, type UserDocument } from "../db/models";
+import { SchoolRegistryModel, UserModel, appendAuditLog, currentSchoolOrNull, findAccountTenant, type UserDocument } from "../db/models";
+import { platformTenant, schoolTenant, withTenant, type Tenant } from "../db/tenant";
 import { rateLimit } from "../auth/rate-limit";
 import { currentUser, endAllSessions, endSession, isSampleUser, requireAuth, sampleModeEnabled, setupRequired, startSession } from "../auth/session";
 import { hashPassword, verifyPassword } from "../security/password";
@@ -67,7 +68,10 @@ authRoutes.post(
   async (req, res) => {
   const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
   const password = typeof req.body?.password === "string" ? req.body.password : "";
-  const user = email ? await UserModel.findOne({ email }).select("+passwordHash") : null;
+  // One sign-in page for everyone: the email says which school (or Kanavoogle) the account is in.
+  const where = email ? await accountTenant(email) : null;
+  await withTenant(where?.tenant ?? platformTenant(), async () => {
+  const user = where ? await UserModel.findOne({ email }).select("+passwordHash") : null;
 
   if (user?.lockedUntil && user.lockedUntil > new Date()) {
     const minutes = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60_000);
@@ -97,6 +101,10 @@ authRoutes.post(
     await audit(req, user, "auth.login", "failure", { reason: "account deactivated" });
     throw new ApiError(403, "account_deactivated", "This account has been deactivated. Contact your school administrator.");
   }
+  if (where?.suspended) {
+    await audit(req, user, "auth.login", "failure", { reason: "school suspended" });
+    throw new ApiError(403, "school_suspended", "Your school's access is paused. Contact Kanavoogle.");
+  }
 
   await UserModel.updateOne({ _id: user._id }, { $set: { failedLogins: 0 }, $unset: { lockedUntil: "" } });
   const needsCode = Boolean(user.twoFactor?.enabled) && !isSampleUser(user);
@@ -106,8 +114,18 @@ authRoutes.post(
     await audit(req, user, "auth.login", "success");
   }
   res.json({ twoFactorRequired: needsCode, user: needsCode ? null : publicUser(user) });
+  });
   },
 );
+
+/** The database an email's account lives in. */
+async function accountTenant(email: string): Promise<{ tenant: Tenant; suspended: boolean } | null> {
+  const key = await findAccountTenant(email);
+  if (!key) return null;
+  if (key === "platform") return { tenant: platformTenant(), suspended: false };
+  const school = await withTenant(platformTenant(), () => SchoolRegistryModel.findOne({ slug: key }).lean());
+  return school ? { tenant: schoolTenant(school), suspended: school.status !== "active" } : null;
+}
 
 /** POST /api/auth/2fa/verify { code }: second step of sign-in. */
 authRoutes.post("/auth/2fa/verify", rateLimit("2fa", 600, 10 * 60_000), async (req, res) => {
@@ -147,7 +165,7 @@ authRoutes.post("/auth/logout", async (req, res) => {
 
 /** GET /api/auth/me: who is signed in (401 if nobody). */
 authRoutes.get("/auth/me", requireAuth({ allowSetup: true }), async (req, res) => {
-  const school = await currentSchool();
+  const school = await currentSchoolOrNull();
   res.json({ user: publicUser(currentUser(req)), school: school ? { name: school.name, shortName: school.shortName ?? null } : null });
 });
 
@@ -176,8 +194,8 @@ authRoutes.post("/auth/2fa/setup", requireAuth({ allowSetup: true }), async (req
   if (user.twoFactor?.enabled) throw new ApiError(409, "already_enabled", "2FA is already on. An administrator can reset it.");
   const secret = generateTotpSecret();
   await UserModel.updateOne({ _id: user._id }, { $set: { "twoFactor.pendingSecret": encryptSecret(secret) } });
-  const school = await currentSchool();
-  const uri = totpUri(secret, user.email, school?.shortName || school?.name || "Digital Skills Wallet");
+  const school = await currentSchoolOrNull();
+  const uri = totpUri(secret, user.email, school?.shortName || school?.name || (user.role === "kanavoogle" ? "Kanavoogle" : "Digital Skills Wallet"));
   res.json({ secret, uri, qrCode: await QRCode.toDataURL(uri, { margin: 1, width: 220 }) });
 });
 

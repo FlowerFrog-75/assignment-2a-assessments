@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# dsw: look after the Digital Skills Wallet server. Run "sudo dsw help".
+set -euo pipefail
+
+DIR="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+BACKUPS="${DSW_BACKUPS:-/var/backups/dsw}"
+
+bold() { printf '\033[1m%s\033[0m\n' "$*"; }
+good() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+fail() { printf '\n\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
+
+[ "$(id -u)" -eq 0 ] || fail "Run this with sudo, for example: sudo dsw status"
+[ -f "$DIR/deploy/.env" ] || fail "The Digital Skills Wallet isn't installed in $DIR yet. Run the installer first."
+cd "$DIR"
+
+dc() { docker compose -f "$DIR/deploy/docker-compose.yml" --env-file "$DIR/deploy/.env" "$@"; }
+db() { docker compose -f "$DIR/mongodb/docker-compose.yml" "$@"; }
+app_script() { dc exec -T app node_modules/.bin/tsx "server/scripts/$1" "${@:2}"; }
+setting() { grep -E "^$1=" "$DIR/deploy/.env" | tail -1 | cut -d= -f2-; }
+
+health() {
+  dc exec -T app node -e "fetch('http://127.0.0.1:4000/api/health').then(r=>r.text()).then(t=>console.log(t)).catch(()=>console.log('{}'))" 2>/dev/null || echo '{}'
+}
+
+wait_healthy() {
+  printf '  Waiting for the app to start'
+  for _ in $(seq 1 60); do
+    if health | grep -q '"mongo":{"ok":true'; then echo; return 0; fi
+    printf '.'
+    sleep 3
+  done
+  echo
+  return 1
+}
+
+# Older installs gave the app's database account one database only; now every school has its own.
+ensure_db_roles() {
+  db exec -T mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin /docker-entrypoint-initdb.d/01-create-app-user.js' >/dev/null
+}
+
+build_app() {
+  if [ "${DSW_SKIP_BUILD:-}" = 1 ]; then
+    dc up -d
+  else
+    APP_VERSION="$(git -C "$DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)" dc up -d --build
+  fi
+}
+
+cmd_status() {
+  bold "Digital Skills Wallet at https://$(setting DOMAIN)"
+  local problems=0
+  echo
+  bold "Parts"
+  for c in dsw-mongodb-mongodb-1:Database dsw-fabric-orderer.dsw.example-1:"Blockchain ordering service" \
+    dsw-fabric-peer0.school.dsw.example-1:"Blockchain (schools' copy)" dsw-fabric-peer0.kanavoogle.dsw.example-1:"Blockchain (Kanavoogle's copy)" \
+    dsw-fabric-skillcoin-school-1:"Smart contract (schools)" dsw-fabric-skillcoin-kanavoogle-1:"Smart contract (Kanavoogle)" \
+    dsw-app-app-1:"The app" dsw-app-caddy-1:"Web server (HTTPS)"; do
+    local name="${c%%:*}" label="${c#*:}"
+    if [ "$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null)" = running ]; then good "$label"; else bad "$label is not running"; problems=$((problems + 1)); fi
+  done
+  echo
+  bold "Checks"
+  local h; h="$(health)"
+  if echo "$h" | grep -q '"mongo":{"ok":true'; then good "Database answering"; else bad "The app can't reach the database"; problems=$((problems + 1)); fi
+  if echo "$h" | grep -q '"fabric":{"ok":true'; then good "Blockchain answering"; else bad "The app can't reach the blockchain"; problems=$((problems + 1)); fi
+  case "$(echo "$h" | grep -o '"mode":"[a-z]*"' | cut -d'"' -f4)" in
+    claude) good "AI assistant on" ;;
+    *) note "AI assistant off (optional). To turn it on: sudo dsw set-ai-key" ;;
+  esac
+  local status_file="$DIR/deploy/data/status/last-backup.json"
+  if [ -f "$status_file" ] && grep -q '"ok":true' "$status_file"; then
+    good "Last backup $(grep -o '"at":"[^"]*"' "$status_file" | cut -d'"' -f4) ($(grep -o '"size":"[^"]*"' "$status_file" | cut -d'"' -f4)) in $BACKUPS"
+  else
+    bad "No successful backup recorded. Run: sudo dsw backup"; problems=$((problems + 1))
+  fi
+  local free_pct; free_pct=$((100 - $(df --output=pcent / | tail -1 | tr -dc '0-9')))
+  if [ "$free_pct" -lt 10 ]; then bad "Disk almost full ($free_pct% free)"; problems=$((problems + 1)); else good "Disk space ($(df -h --output=avail / | tail -1 | tr -d ' ') free)"; fi
+  echo
+  if [ "$problems" -eq 0 ]; then
+    bold "Everything is working."
+  else
+    bold "$problems problem(s). Try: sudo dsw restart, then sudo dsw status again."
+    note "Still broken? Send the output of: sudo dsw logs   to whoever supports the server."
+    return 1
+  fi
+}
+
+cmd_restart() {
+  bold "Starting everything"
+  db up -d --wait >/dev/null && good "Database"
+  bash "$DIR/fabric/network.sh" up >/dev/null && good "Blockchain"
+  dc up -d >/dev/null && good "App and web server"
+  wait_healthy && good "The app is answering" || fail "The app didn't start. Run: sudo dsw logs"
+}
+
+cmd_backup() {
+  bold "Backing up"
+  bash "$DIR/deploy/backup.sh" "$BACKUPS"
+  note "Copy $BACKUPS to another computer or storage now and then: a backup on the same server won't help if the server is lost."
+}
+
+cmd_restore() {
+  local folder="${1:-}"
+  if [ -z "$folder" ]; then
+    bold "Backups on this server (newest last):"
+    ls -1 "$BACKUPS" 2>/dev/null | tail -10 | sed 's/^/  /' || true
+    folder="$(ls -1d "$BACKUPS"/*/ 2>/dev/null | tail -1 || true)"
+    [ -n "$folder" ] || fail "No backups found in $BACKUPS."
+    echo
+    read -r -p "Restore the newest one ($(basename "$folder"))? Type the folder name, or press Enter for the newest: " choice </dev/tty
+    [ -n "$choice" ] && folder="$BACKUPS/$choice"
+  fi
+  [ -d "$folder" ] || fail "No backup folder $folder"
+  local archive; archive="$(ls -1 "$folder"/dsw-*.archive.gz 2>/dev/null | head -1 || true)"
+  [ -n "$archive" ] || fail "That backup has no database archive."
+  echo
+  bold "This replaces every school's data with the backup from $(basename "$folder")."
+  note "Anything entered since then (results, accounts, schools) will be lost."
+  read -r -p "Type RESTORE to continue: " answer </dev/tty
+  [ "$answer" = RESTORE ] || fail "Nothing was changed."
+  dc stop app >/dev/null
+  echo y | bash "$DIR/mongodb/restore.sh" "$archive" >/dev/null
+  dc start app >/dev/null
+  wait_healthy && good "Restored $(basename "$folder")" || fail "Restored, but the app didn't start. Run: sudo dsw restart"
+  note "The blockchain keeps every coin it already recorded. Run sudo dsw ledger-check to compare."
+}
+
+cmd_update() {
+  bold "Updating"
+  git -C "$DIR" pull --ff-only || fail "Couldn't download the update (someone may have edited files in $DIR). Nothing was changed."
+  good "Downloaded version $(git -C "$DIR" rev-parse --short HEAD)"
+  db up -d --wait >/dev/null
+  ensure_db_roles && good "Database account checked"
+  build_app >/dev/null && good "App rebuilt"
+  wait_healthy && good "The app is answering" || fail "The app didn't start after the update. Run: sudo dsw logs"
+}
+
+cmd_logs() {
+  if [ "${1:-}" = "-f" ]; then dc logs -f --tail 50 app; else dc logs --tail 150 app; fi
+}
+
+cmd_add_kanavoogle_user() {
+  bold "Add a Kanavoogle account"
+  read -r -p "First name: " first </dev/tty
+  read -r -p "Last name: " last </dev/tty
+  read -r -p "Email: " email </dev/tty
+  app_script create-kanavoogle-user.ts --email "$email" --first "$first" --last "$last"
+  note "Sign in at https://$(setting DOMAIN)"
+}
+
+cmd_reset_password() {
+  local email="${1:-}"
+  [ -n "$email" ] || read -r -p "Email of the person who is locked out: " email </dev/tty
+  app_script reset-password.ts --email "$email"
+}
+
+cmd_set_ai_key() {
+  bold "Turn on the AI assistant"
+  note "Paste the Anthropic API key (it starts with sk-ant-). It isn't shown as you type."
+  read -r -s -p "API key: " key </dev/tty
+  echo
+  [ -n "$key" ] || fail "Nothing was changed."
+  case "$key" in sk-ant-*) ;; *) echo "  That doesn't look like an Anthropic key, but it will be saved anyway." ;; esac
+  local env="$DIR/deploy/.env"
+  grep -v -E '^#? *ANTHROPIC_API_KEY=' "$env" > "$env.tmp" || true
+  printf 'ANTHROPIC_API_KEY=%s\n' "$key" >> "$env.tmp"
+  chmod 600 "$env.tmp" && mv "$env.tmp" "$env"
+  dc up -d >/dev/null
+  wait_healthy || true
+  if health | grep -q '"mode":"claude"'; then good "AI assistant is on"; else bad "The app didn't pick up the key. Run: sudo dsw logs"; fi
+}
+
+cmd_ledger_check() {
+  app_script ledger-verify.ts --probe
+}
+
+cmd_help() {
+  cat <<EOF
+dsw: look after the Digital Skills Wallet server. Always run it with sudo.
+
+  sudo dsw status                  Is everything working? Start here.
+  sudo dsw restart                 Start everything again (after a problem or a reboot)
+  sudo dsw backup                  Back up now (also runs every night at 2:30)
+  sudo dsw restore                 Put back a backup (asks first)
+  sudo dsw update                  Install the latest version
+  sudo dsw logs [-f]               Show the app's recent messages (for support)
+  sudo dsw add-kanavoogle-user     Add a Kanavoogle account
+  sudo dsw reset-password <email>  New temporary password for anyone who is locked out
+  sudo dsw set-ai-key              Turn on the AI assistant
+  sudo dsw ledger-check            Compare every school with the blockchain
+
+Schools, people and passwords are managed in the browser by Kanavoogle staff.
+EOF
+}
+
+case "${1:-help}" in
+  status) cmd_status ;;
+  restart|start) cmd_restart ;;
+  backup) cmd_backup ;;
+  restore) shift; cmd_restore "${1:-}" ;;
+  update) cmd_update ;;
+  logs) shift; cmd_logs "${1:-}" ;;
+  add-kanavoogle-user) cmd_add_kanavoogle_user ;;
+  reset-password) shift; cmd_reset_password "${1:-}" ;;
+  set-ai-key) cmd_set_ai_key ;;
+  ledger-check) cmd_ledger_check ;;
+  help|--help|-h) cmd_help ;;
+  *) cmd_help; exit 1 ;;
+esac

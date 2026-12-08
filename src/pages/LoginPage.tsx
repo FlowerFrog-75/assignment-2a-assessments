@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Page, UserRole } from '../types';
 import { apiSend, ApiRequestError } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { SetupPanel, SignUpPanel } from './SignUp';
+import { SignUpPanel } from './SignUp';
 
 interface LoginPageProps {
   setPage: (page: Page) => void;
@@ -25,23 +25,20 @@ export default function LoginPage({ setPage }: LoginPageProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showHelp, setShowHelp] = useState(false);
-  const [view, setView] = useState<'signin' | 'signup' | 'setup'>(() => (joinCodeFromPath() ? 'signup' : 'signin'));
-  const [setupRequired, setSetupRequired] = useState(false);
+  const [view, setView] = useState<'signin' | 'signup'>(() => (joinCodeFromPath() ? 'signup' : 'signin'));
+  const [noKanavoogle, setNoKanavoogle] = useState(false);
   const [sample, setSample] = useState<{ password: string; accounts: { role: UserRole; name: string; email: string }[] } | null>(null);
   const [sampleBusy, setSampleBusy] = useState<string | null>(null);
   const offline = state.status === 'signed-out' && state.offline;
 
-  // A brand-new installation has no administrator yet: offer first-time setup.
+  // The installer creates the first Kanavoogle account; if it's missing, say how to add one.
   useEffect(() => {
     if (offline) return;
     fetch('/api/signup/status', { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
-      .then((status: { setupRequired: boolean; sample?: typeof sample } | null) => {
+      .then((status: { kanavoogleReady: boolean; sample?: typeof sample } | null) => {
         if (status?.sample) setSample(status.sample);
-        if (status?.setupRequired) {
-          setSetupRequired(true);
-          setView('setup');
-        }
+        if (status && !status.kanavoogleReady) setNoKanavoogle(true);
       })
       .catch(() => undefined);
   }, [offline]);
@@ -117,18 +114,18 @@ export default function LoginPage({ setPage }: LoginPageProps) {
 
           <div>
             <div className="font-display font-800 text-white text-4xl leading-tight mb-6">
-              Assess. Learn.<br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">Grow.</span>
+              Assessments, results<br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400">and a skills wallet.</span>
             </div>
             <p className="text-white/60 text-base font-body leading-relaxed mb-10">
-              A verified skills platform that connects authentic assessments to real outcomes. Build your digital credential portfolio as you learn.
+              Students sit assessments and see their results by skill. Released results become skill coins they can choose to share, and anyone they share with can check them against the ledger.
             </p>
 
             <div className="flex flex-col gap-3">
               {[
-                { color: 'bg-purple-500/20 border-purple-500/30 text-purple-300', icon: '📋', label: 'Authentic Assessment System' },
-                { color: 'bg-orange-500/20 border-orange-500/30 text-orange-300', icon: '🎓', label: 'Student Skills Portfolio' },
-                { color: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300', icon: '📈', label: 'Teacher Analytics Dashboard' },
+                { color: 'bg-orange-500/20 border-orange-500/30 text-orange-300', icon: '🎓', label: 'Students: results, wallet and sharing' },
+                { color: 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300', icon: '📋', label: 'Teachers: questions, marking and class results' },
+                { color: 'bg-purple-500/20 border-purple-500/30 text-purple-300', icon: '🏫', label: 'Schools: accounts, audit log and ledger' },
               ].map((item) => (
                 <div key={item.label} className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${item.color}`}>
                   <span className="text-lg">{item.icon}</span>
@@ -171,9 +168,13 @@ export default function LoginPage({ setPage }: LoginPageProps) {
             </section>
           )}
           <div className="bg-white rounded-2xl shadow-sm border border-[#E8EAF0] p-8">
-            {view === 'setup' ? (
-              <SetupPanel onCancel={setupRequired ? undefined : () => setView('signin')} />
-            ) : view === 'signup' ? (
+            {noKanavoogle && view === 'signin' && (
+              <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 font-body" role="status">
+                <div className="font-semibold mb-1">This server has no Kanavoogle account yet</div>
+                The installer normally creates one. On the server, run <code className="font-mono bg-amber-100 px-1 rounded">sudo dsw add-kanavoogle-user</code>, then sign in here.
+              </div>
+            )}
+            {view === 'signup' ? (
               <SignUpPanel initialCode={joinCodeFromPath() ?? ''} onCancel={() => { leaveJoinLink(); setView('signin'); }} />
             ) : step === 'password' ? (
               <form onSubmit={submitPassword}>
@@ -258,7 +259,7 @@ export default function LoginPage({ setPage }: LoginPageProps) {
                 <strong>Development:</strong> the API server isn&apos;t running, so you can&apos;t sign in. Start it with <code>pnpm dev:full</code>, or browse the screens with sample data:
               </p>
               <div className="flex gap-2">
-                {(['student', 'teacher', 'admin'] as UserRole[]).map((role) => (
+                {(['student', 'teacher', 'admin', 'kanavoogle'] as UserRole[]).map((role) => (
                   <button key={role} onClick={() => enterPreview(role)} className="flex-1 text-xs font-semibold px-2 py-1.5 rounded-lg bg-white border border-amber-200 text-amber-800 hover:bg-amber-100 capitalize">
                     {role} preview
                   </button>

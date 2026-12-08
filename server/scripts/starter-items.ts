@@ -1,9 +1,11 @@
-// pnpm db:starter-items: 28 "General Capabilities" questions, pending teacher
-// approval. Questions already in the bank are skipped.
+// pnpm db:starter-items --school riverside: 28 "General Capabilities" questions for one
+// school, pending teacher approval. Questions already in its bank are skipped.
 import "./load-env";
+import { parseArgs } from "node:util";
 import type { SkillKey } from "../db/constants";
 import { connectToDatabase, disconnectFromDatabase } from "../db/connect";
-import { AssessmentItemModel, appendAuditLog } from "../db/models";
+import { AssessmentItemModel, appendAuditLog, tenantForSlug } from "../db/models";
+import { platformTenant, withTenant } from "../db/tenant";
 
 const SUBJECT = "General Capabilities";
 
@@ -51,8 +53,17 @@ const shortResponse: Sr[] = [
   { skill: "adaptability", complexity: 3, points: 3, prompt: "Describe how you would cope if you had to learn a new subject online, without a teacher in the room. Give at least two strategies.", modelAnswer: "A routine or schedule, breaking work into steps, asking questions online, finding extra resources, checking progress.", rubric: "1 mark for each relevant strategy (max 2). 1 mark for explaining why one of them would help." },
 ];
 
+const { values } = parseArgs({ options: { school: { type: "string" } } });
+
 async function main() {
+  if (!values.school) throw new Error("Usage: --school <the school's web name, from the Schools page>");
   await connectToDatabase();
+  const tenant = await withTenant(platformTenant(), () => tenantForSlug(values.school!.toLowerCase(), { activeOnly: false }));
+  if (!tenant) throw new Error(`No school called "${values.school}"`);
+  await withTenant(tenant, loadQuestions);
+}
+
+async function loadQuestions() {
   let added = 0;
   for (const q of multipleChoice) {
     if (await AssessmentItemModel.exists({ subject: SUBJECT, prompt: q.prompt })) continue;

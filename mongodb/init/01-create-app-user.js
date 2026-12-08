@@ -1,5 +1,5 @@
-// Creates the app's least-privilege database user. Docker runs it once, on an
-// empty volume. Without Docker, run it as the admin user:
+// Creates the app's database user (no user management or server settings). Docker runs it
+// once, on an empty volume; `dsw update` runs it again to upgrade older installs. Manually:
 //   MONGO_APP_DB=digital_skills_wallet MONGO_APP_USERNAME=dsw_app MONGO_APP_PASSWORD=... \
 //     mongosh "mongodb://dsw_admin@127.0.0.1:27017/admin" mongodb/init/01-create-app-user.js
 
@@ -12,17 +12,14 @@ if (!appUser || !appPassword) {
 }
 
 const appDb = db.getSiblingDB(appDbName);
+// Every school has its own database (digital_skills_wallet_school_<name>), so the app needs
+// read and write on any database. It still can't manage users or change server settings.
+const roles = [{ role: "readWriteAnyDatabase", db: "admin" }];
 
 if (appDb.getUser(appUser)) {
-  print(`[init] User "${appUser}" already exists on "${appDbName}", skipping.`);
+  appDb.grantRolesToUser(appUser, roles);
+  print(`[init] User "${appUser}" already exists on "${appDbName}"; made sure it can use every school's database.`);
 } else {
-  appDb.createUser({
-    user: appUser,
-    pwd: appPassword,
-    // readWrite covers CRUD plus creating and dropping indexes and collections
-    // in this one database. The app cannot touch any other database or
-    // manage users.
-    roles: [{ role: "readWrite", db: appDbName }],
-  });
-  print(`[init] Created user "${appUser}" with readWrite on "${appDbName}".`);
+  appDb.createUser({ user: appUser, pwd: appPassword, roles });
+  print(`[init] Created user "${appUser}" (stored in "${appDbName}") with read and write on the app's databases.`);
 }

@@ -1,4 +1,5 @@
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /** A teaching group, e.g. "Year 11 Science, Ms Chen, Term 4 2026". */
 const classGroupSchema = new Schema(
@@ -28,4 +29,4 @@ classGroupSchema.index({ joinCode: 1 }, { unique: true, partialFilterExpression:
 
 export type ClassGroup = InferSchemaType<typeof classGroupSchema>;
 export type ClassGroupDocument = HydratedDocumentFromSchema<typeof classGroupSchema>;
-export const ClassGroupModel = model("ClassGroup", classGroupSchema);
+export const ClassGroupModel = scopedModel("ClassGroup", classGroupSchema, "school");

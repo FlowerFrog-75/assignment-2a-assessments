@@ -12,9 +12,11 @@ import {
   WalletEventModel,
   appendAuditLog,
   currentSchool,
+  listSchools,
   resolveVerificationToken,
   walletBalances,
 } from "../db/models";
+import { schoolTenant, withTenant, type SchoolTenant } from "../db/tenant";
 import { computeEvidenceHash, describeLedgerError, getChainInfo, getLedgerWallet } from "../ledger";
 import { rateLimit } from "../auth/rate-limit";
 import { ApiError, releasedAttempts, skillTotals } from "./data";
@@ -45,14 +47,16 @@ healthRoutes.get("/health", async (_req, res) => {
  * result still matches its fingerprint there.
  */
 publicRoutes.get("/verify/:code", rateLimit("verify", 300, 10 * 60_000), async (req, res) => {
-  const link = await resolveVerificationToken(String(req.params.code));
-  if (!link) {
+  const found = await findLink(String(req.params.code));
+  if (!found) {
     await appendAuditLog({
       actorRole: "anonymous", action: "verification.view", ip: req.ip, status: "failure",
       details: { label: "Unknown or expired code" },
     });
     throw new ApiError(404, "credential_not_found", "No active credential has that code. It may have expired or been revoked.");
   }
+  const { link } = found;
+  await withTenant(found.tenant, async () => {
   const student = await UserModel.findById(link.student);
   if (!student?.walletId) throw new ApiError(404, "credential_not_found", "This credential's wallet no longer exists.");
 
@@ -120,4 +124,15 @@ publicRoutes.get("/verify/:code", rateLimit("verify", 300, 10 * 60_000), async (
     },
     ledger,
   });
+  });
 });
+
+/** The school a share link belongs to, and the link (codes are random, so at most one school matches). */
+async function findLink(code: string): Promise<{ tenant: SchoolTenant; link: NonNullable<Awaited<ReturnType<typeof resolveVerificationToken>>> } | null> {
+  for (const school of await listSchools({ activeOnly: true })) {
+    const tenant = schoolTenant(school);
+    const link = await withTenant(tenant, () => resolveVerificationToken(code));
+    if (link) return { tenant, link };
+  }
+  return null;
+}

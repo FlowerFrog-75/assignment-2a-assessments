@@ -1,4 +1,5 @@
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /**
  * A signed-in browser. The cookie holds a random token. Only its SHA-256
@@ -24,4 +25,4 @@ sessionSchema.index({ user: 1 });
 
 export type Session = InferSchemaType<typeof sessionSchema>;
 export type SessionDocument = HydratedDocumentFromSchema<typeof sessionSchema>;
-export const SessionModel = model("Session", sessionSchema);
+export const SessionModel = scopedModel("Session", sessionSchema, "both");

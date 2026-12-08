@@ -1,6 +1,6 @@
-// pnpm sample:school: builds a sample school on an empty database through the
-// app's own API. The only shortcut is back-dating the first three assessments
-// so the trend charts have history. Sample accounts need SAMPLE_SCHOOL=on.
+// pnpm sample:school: adds a sample school ("riverside") and fills it through the app's own
+// API. The only shortcut is back-dating the first three assessments so the trend charts
+// have history. Sample accounts need SAMPLE_SCHOOL=on.
 import "./load-env";
 import type { AddressInfo } from "node:net";
 import { createHmac, randomInt } from "node:crypto";
@@ -11,9 +11,14 @@ process.env.SAMPLE_SCHOOL = "on"; // sample accounts skip 2FA
 
 const { default: express } = await import("express");
 const { connectToDatabase, disconnectFromDatabase } = await import("../db/connect");
-const { AssessmentAttemptModel, UserModel } = await import("../db/models");
+const { AssessmentAttemptModel, SchoolRegistryModel, UserModel } = await import("../db/models");
+const { platformTenant, withTenant } = await import("../db/tenant");
+const { createSchool } = await import("../platform/accounts");
 const { apiErrorHandler, apiRouter } = await import("../api/router");
-const { ensureSetupCode, SAMPLE_PASSWORD } = await import("../api/signup");
+const { SAMPLE_PASSWORD } = await import("../api/signup");
+type SchoolTenant = import("../db/tenant").SchoolTenant;
+let sampleTenant: SchoolTenant;
+const inSchool = <T>(fn: () => Promise<T>) => withTenant(sampleTenant, fn);
 const { syncWalletEventsToLedger, closeLedgerConnections, describeLedgerError } = await import("../ledger");
 
 const { values } = parseArgs({
@@ -46,7 +51,7 @@ class Session {
 const step = (text: string) => console.log(`  • ${text}`);
 const password = () => SAMPLE_PASSWORD;
 /** Marks a just-created account as a sample account (simple password, no 2FA). */
-const markSample = (email: string) => UserModel.updateOne({ email }, { $set: { sample: true, mustChangePassword: false } });
+const markSample = (email: string) => inSchool(() => UserModel.updateOne({ email }, { $set: { sample: true, mustChangePassword: false } }));
 
 const STUDENTS: { first: string; last: string; base: number; growth: number }[] = [
   { first: "Mia", last: "Chen", base: 0.62, growth: 0.08 }, // the student you sign in as
@@ -78,10 +83,9 @@ const FEEDBACK = [
 
 async function main() {
   await connectToDatabase();
-  const accounts = await UserModel.countDocuments();
-  if (accounts > 0) {
-    console.error(`\nsample:school only runs on an EMPTY database, and this one has ${accounts} account(s).`);
-    console.error("It never mixes sample data into a real school. To start fresh on a test machine, see docs/DEMO.md (\"Reset\").\n");
+  if (await withTenant(platformTenant(), () => SchoolRegistryModel.exists({ slug: "riverside" }))) {
+    console.error("\nThe sample school (riverside) already exists on this server.");
+    console.error("To start fresh on a test machine, see docs/DEMO.md (\"Reset\").\n");
     process.exitCode = 1;
     return;
   }
@@ -102,8 +106,17 @@ async function main() {
 
   const admin = new Session();
   const adminPassword = password();
-  await admin.call("POST", "/signup/setup", { setupCode: await ensureSetupCode(), schoolName: values.school, firstName: "Alex", lastName: "Morgan", email: "admin@sample.school", password: adminPassword });
-  await markSample("admin@sample.school");
+  const created = await createSchool({
+    name: values.school!,
+    shortName: "Riverside",
+    slug: "riverside",
+    walletPrefix: "RHS",
+    admin: { firstName: "Alex", lastName: "Morgan", email: "admin@sample.school" },
+    adminPassword,
+    sample: true,
+  });
+  sampleTenant = created.tenant;
+  await admin.call("POST", "/auth/login", { email: "admin@sample.school", password: adminPassword });
   await admin.call("PUT", "/admin/school", { name: values.school, shortName: "Riverside", academicYear: new Date().getFullYear(), term: 4, walletPrefix: "RHS", timezone: "Australia/Brisbane", aiMarkingEnabled: true });
   const staffCode = (await admin.call("POST", "/admin/school/staff-code", { enabled: true })).staffCode as string;
   step("School and administrator (Alex Morgan)");
@@ -129,7 +142,8 @@ async function main() {
   step(`${students.length} students signed up with class code ${classCode}`);
 
   const { execSync } = await import("node:child_process");
-  execSync("pnpm -s db:starter-items", { stdio: "ignore" });
+  // tsx directly, not pnpm: pnpm may try to reach the internet first, which a locked-down server can't.
+  execSync("node_modules/.bin/tsx server/scripts/starter-items.ts --school riverside", { stdio: "ignore" });
   for (const item of (await teacher.call("GET", "/teaching/items?status=pending_review")).items) {
     await teacher.call("POST", `/teaching/items/${item.id}/review`, { decision: "approve", comments: "Checked for accuracy and level." });
   }
@@ -178,6 +192,7 @@ async function main() {
     const ready = (await teacher.call("GET", "/teaching/marking")).attempts.filter((a: any) => a.status === "marked").map((a: any) => a.id);
     await teacher.call("POST", "/teaching/marking/release", { ids: ready });
     const released = new Date(now - tpl.weeksAgo * 7 * 86_400_000);
+    await inSchool(async () => {
     const attempts = await AssessmentAttemptModel.find({ _id: { $in: ready } });
     for (const a of attempts) {
       const started = new Date(released.getTime() - 2 * 86_400_000 + Math.floor(rand() * 6 * 3_600_000));
@@ -187,6 +202,7 @@ async function main() {
         { $set: { startedAt: started, endsAt: new Date(started.getTime() + 30 * 60_000), lastSavedAt: submitted, submittedAt: submitted, markedAt: new Date(released.getTime() - 3_600_000), releasedAt: released } },
       );
     }
+    });
     step(`"${tpl.title}": sat, marked and released ${tpl.weeksAgo} week${tpl.weeksAgo === 1 ? "" : "s"} ago`);
   }
 
@@ -217,7 +233,7 @@ async function main() {
   let committed = 0;
   for (let attempt = 1; attempt <= 6; attempt++) {
     try {
-      const report = await syncWalletEventsToLedger();
+      const report = await inSchool(() => syncWalletEventsToLedger());
       committed += report.committed + report.alreadyOnLedger;
       if (report.failed.length === 0) {
         ledgerNote = `${committed} coin transactions written to the blockchain`;

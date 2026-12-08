@@ -6,7 +6,7 @@ The app's database: MongoDB 8 Community, run by you in Docker (or installed nati
 | --- | --- |
 | `docker-compose.yml` | The server: login required, data in a volume, health check |
 | `.env.example` | Template for `mongodb/.env` (root and app passwords, port, bind address) |
-| `init/01-create-app-user.js` | Creates the app's user, limited to one database |
+| `init/01-create-app-user.js` | Creates the app's user (read and write on the app's databases, no user management) |
 | `mongod.conf` | Config for a native install |
 | `backup.sh` / `restore.sh` | Gzipped backups and restores |
 
@@ -19,7 +19,7 @@ pnpm db:up
 pnpm dev:full                          # http://localhost:4000/api/health should show mongo ok
 ```
 
-The first start of an empty volume creates two accounts: **root** for maintenance only, and **app**, the only one the API uses (`readWrite` on `digital_skills_wallet`). Changing the passwords in `mongodb/.env` later doesn't change them in MongoDB (see Troubleshooting).
+The first start of an empty volume creates two accounts: **root** for maintenance only, and **app**, the only one the API uses. It reads and writes the platform database (`digital_skills_wallet_platform`) and one database per school (`digital_skills_wallet_school_<name>`), so it has `readWriteAnyDatabase`; it can't manage users or server settings. Changing the passwords in `mongodb/.env` later doesn't change them in MongoDB (see Troubleshooting).
 
 ## On a server
 

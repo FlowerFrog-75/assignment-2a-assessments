@@ -5,12 +5,12 @@ import path from "node:path";
 import express from "express";
 import mongoose from "./db/mongoose";
 import { connectToDatabase } from "./db/connect";
-import { allModels } from "./db/models";
+import { UserModel, forEachSchool, listSchools } from "./db/models";
+import { createIndexesFor, platformTenant, schoolTenant, withTenant } from "./db/tenant";
 import { apiErrorHandler, apiRouter } from "./api/router";
 import { failInterruptedJobs } from "./api/ai";
 import { startLedgerRetryLoop } from "./assessment/coins";
 import { assertSecretsConfigured } from "./security/secrets";
-import { announceSetupCodeIfNeeded } from "./api/signup";
 
 assertSecretsConfigured();
 
@@ -65,25 +65,41 @@ const server = app.listen(port, (error?: Error) => {
     process.exit(1);
   }
   console.log(`API listening on http://localhost:${port}/api`);
-  connectToDatabase().then(
-    async () => {
-      console.log("Connected to MongoDB");
-      await announceSetupCodeIfNeeded().catch(() => undefined);
-      const interrupted = await failInterruptedJobs().catch(() => 0);
-      if (interrupted) console.log(`Marked ${interrupted} interrupted AI job${interrupted === 1 ? "" : "s"} as failed`);
-      // Production doesn't build indexes automatically, and unique indexes enforce rules
-      // such as one account per email. `pnpm db:indexes` also removes stale ones.
-      if (process.env.NODE_ENV === "production") {
-        await Promise.all(allModels.map((model) => model.createIndexes())).then(
-          () => console.log("Indexes checked"),
-          (error: Error) => console.error("Index creation failed:", error.message),
-        );
-      }
-    },
-    (error: Error) => console.warn(`MongoDB not reachable yet (${error.message}). The API will answer 503 until it is.`),
-  );
-  startLedgerRetryLoop();
+  void startup();
 });
+
+/** Waits for MongoDB (it may start after the app), then runs the start-up tasks once. */
+async function startup() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await connectToDatabase();
+      break;
+    } catch (error) {
+      if (attempt === 1) console.warn(`MongoDB not reachable yet (${(error as Error).message}). Retrying every 5 seconds; the API answers 503 until then.`);
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+    }
+  }
+  console.log("Connected to MongoDB");
+  await withTenant(platformTenant(), async () => {
+    // Production doesn't build indexes automatically, and unique indexes enforce rules such as one account per email.
+    if (process.env.NODE_ENV === "production") {
+      try {
+        await createIndexesFor(platformTenant());
+        for (const school of await listSchools()) await createIndexesFor(schoolTenant(school));
+        console.log("Indexes checked");
+      } catch (error) {
+        console.error("Index creation failed:", (error as Error).message);
+      }
+    }
+    const results = await forEachSchool(() => failInterruptedJobs());
+    const interrupted = results.reduce((total, r) => total + (r.result ?? 0), 0);
+    if (interrupted) console.log(`Marked ${interrupted} interrupted AI job${interrupted === 1 ? "" : "s"} as failed`);
+    if (!(await UserModel.exists({ role: "kanavoogle" }))) {
+      console.log("No Kanavoogle account yet. On the server, run: sudo dsw add-kanavoogle-user");
+    }
+  }).catch((error) => console.error("[server] start-up tasks failed:", (error as Error).message));
+  startLedgerRetryLoop();
+}
 
 let stopping = false;
 async function shutdown(signal: string) {
@@ -94,7 +110,7 @@ async function shutdown(signal: string) {
   force.unref();
   server.close();
   if (mongoose.connection.readyState === 1) {
-    await failInterruptedJobs("The server was stopped while this was running. Try again.").catch(() => undefined);
+    await withTenant(platformTenant(), () => forEachSchool(() => failInterruptedJobs("The server was stopped while this was running. Try again."))).catch(() => undefined);
     await mongoose.disconnect().catch(() => undefined);
   }
   process.exit(0);

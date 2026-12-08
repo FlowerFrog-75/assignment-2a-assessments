@@ -1,4 +1,5 @@
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /** One step of a job, shown to the teacher as a timeline. */
 const stepSchema = new Schema(
@@ -33,4 +34,4 @@ aiJobSchema.index({ requestedBy: 1, createdAt: -1 });
 
 export type AiJob = InferSchemaType<typeof aiJobSchema>;
 export type AiJobDocument = HydratedDocumentFromSchema<typeof aiJobSchema>;
-export const AiJobModel = model("AiJob", aiJobSchema);
+export const AiJobModel = scopedModel("AiJob", aiJobSchema, "school");

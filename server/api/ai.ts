@@ -4,7 +4,7 @@ import { Router, type Request } from "express";
 import { Types } from "mongoose";
 import { SKILL_KEYS, skillLabel, type SkillKey } from "../db/constants";
 import { AiJobModel, AssessmentItemModel, AssessmentTemplateModel, appendAuditLog, currentSchool, type UserDocument } from "../db/models";
-import { currentUser, requireAuth, requireRole } from "../auth/session";
+import { currentUser, isAdminLike, requireAuth, requireRole } from "../auth/session";
 import { blueprintAvailability } from "../assessment/engine";
 import { generateItems, planTargets, type ItemRequest, type Target } from "../ai/item-agent";
 import { aiMode, aiStatus, describeAiError } from "../ai/provider";
@@ -151,7 +151,7 @@ aiRoutes.get("/ai/jobs/:id", ...staff, async (req, res) => {
   const me = currentUser(req);
   const id = String(req.params.id);
   if (!Types.ObjectId.isValid(id)) throw new ApiError(400, "invalid_id", "That job ID isn't valid");
-  const job = await AiJobModel.findOne({ _id: id, ...(me.role === "admin" ? {} : { requestedBy: me._id }) });
+  const job = await AiJobModel.findOne({ _id: id, ...(isAdminLike(me) ? {} : { requestedBy: me._id }) });
   if (!job) throw new ApiError(404, "job_not_found", "AI job not found");
   res.json(await jobView(job));
 });

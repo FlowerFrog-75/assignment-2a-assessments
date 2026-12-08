@@ -5,7 +5,8 @@ import {
   SKILL_KEYS,
   type SkillKey,
 } from "../constants";
-import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, Types, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /** A question as served in this attempt, fixed when the attempt starts. */
 const questionSchema = new Schema(
@@ -96,7 +97,7 @@ assessmentAttemptSchema.index({ template: 1, status: 1 }); // completion rates
 
 export type AssessmentAttempt = InferSchemaType<typeof assessmentAttemptSchema>;
 export type AssessmentAttemptDocument = HydratedDocumentFromSchema<typeof assessmentAttemptSchema>;
-export const AssessmentAttemptModel = model("AssessmentAttempt", assessmentAttemptSchema);
+export const AssessmentAttemptModel = scopedModel("AssessmentAttempt", assessmentAttemptSchema, "school");
 
 type IdLike = Types.ObjectId | string;
 

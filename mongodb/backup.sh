@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # ./mongodb/backup.sh [folder]   writes dsw-<timestamp>.archive.gz (default folder: mongodb/backups)
+# Includes the platform database and every school's database (restore.sh puts back only those).
 set -euo pipefail
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -15,8 +16,7 @@ docker compose exec -T mongodb sh -c '
   mongodump --quiet --archive --gzip \
     --username "$MONGO_INITDB_ROOT_USERNAME" \
     --password "$MONGO_INITDB_ROOT_PASSWORD" \
-    --authenticationDatabase admin \
-    --db "$MONGO_APP_DB"
+    --authenticationDatabase admin
 ' > "$file"
 
 echo "Backup written to $file ($(du -h "$file" | cut -f1))"

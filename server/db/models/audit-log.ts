@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { AUDIT_ACTOR_ROLES, AUDIT_STATUSES } from "../constants";
-import { Schema, Types, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, Types, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { platformTenant, scopedModel, tenantContext, withTenant } from "../tenant";
+import { UserModel } from "./user";
 import { appendOnly } from "../plugins/append-only";
 
 /** prevHash of the very first entry. */
@@ -9,6 +11,8 @@ export const AUDIT_GENESIS_HASH = "0".repeat(64);
 export type AuditEntryInput = {
   actor?: Types.ObjectId | string | null;
   actorRole: (typeof AUDIT_ACTOR_ROLES)[number];
+  /** Set for Kanavoogle staff acting in a school: their account isn't in the school's database. */
+  actorName?: string;
   /** Dotted verb, e.g. "auth.login", "results.view", "wallet.coin.issue". */
   action: string;
   resource?: { type: string; id?: string };
@@ -54,6 +58,7 @@ export function computeAuditHash(entry: Record<string, unknown>): string {
     prevHash: entry.prevHash,
     actor: entry.actor,
     actorRole: entry.actorRole,
+    actorName: entry.actorName,
     action: entry.action,
     resource: entry.resource,
     subjectStudent: entry.subjectStudent,
@@ -80,6 +85,7 @@ const auditLogSchema = new Schema(
     at: { type: Date, required: true },
     actor: { type: Schema.Types.ObjectId, ref: "User" },
     actorRole: { type: String, enum: AUDIT_ACTOR_ROLES, required: true },
+    actorName: { type: String, maxlength: 200 },
     action: { type: String, required: true, maxlength: 100, match: /^[a-z][a-z0-9_.-]*$/ },
     resource: {
       type: { type: String, maxlength: 50 },
@@ -105,15 +111,22 @@ auditLogSchema.index({ action: 1, at: -1 });
 
 export type AuditLog = InferSchemaType<typeof auditLogSchema>;
 export type AuditLogDocument = HydratedDocumentFromSchema<typeof auditLogSchema>;
-export const AuditLogModel = model("AuditLog", auditLogSchema);
+export const AuditLogModel = scopedModel("AuditLog", auditLogSchema, "both");
 
 const queueHolder = globalThis as typeof globalThis & { _auditAppendQueue?: Promise<unknown> };
 
 /** Safe to call concurrently: appends in this process run one at a time, and a clash with another process retries. */
 export function appendAuditLog(input: AuditEntryInput): Promise<AuditLogDocument> {
-  const run = (queueHolder._auditAppendQueue ?? Promise.resolve()).then(() => appendWithRetry(input));
+  const run = (queueHolder._auditAppendQueue ?? Promise.resolve()).then(async () => appendWithRetry(await withActorName(input)));
   queueHolder._auditAppendQueue = run.catch(() => undefined); // one failure must not block later appends
   return run;
+}
+
+/** Kanavoogle staff aren't in the school's database, so their name goes on the entry itself. */
+async function withActorName(input: AuditEntryInput): Promise<AuditEntryInput> {
+  if (input.actorRole !== "kanavoogle" || input.actorName || !input.actor || tenantContext()?.kind !== "school") return input;
+  const person = await withTenant(platformTenant(), () => UserModel.findById(input.actor, { firstName: 1, lastName: 1 }).lean());
+  return { ...input, actorName: person ? `Kanavoogle: ${person.firstName} ${person.lastName}` : "Kanavoogle" };
 }
 
 async function appendWithRetry(input: AuditEntryInput): Promise<AuditLogDocument> {

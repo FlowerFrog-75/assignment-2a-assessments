@@ -191,7 +191,7 @@ export default function AccountPage({ setup }: Props) {
             <dt className="text-gray-500">Two-factor authentication</dt>
             <dd className="text-gray-900">{user.twoFactorEnabled ? 'On' : user.twoFactorRequired ? 'Required (not set up)' : 'Not used for student accounts'}</dd>
           </dl>
-          <p className="text-xs text-gray-400 font-body mt-4">To change your name or email, ask your school administrator.</p>
+          <p className="text-xs text-gray-400 font-body mt-4">To change your name or email, ask {user.role === 'kanavoogle' ? 'a Kanavoogle colleague' : 'your school administrator'}.</p>
         </Card>
         <Card>
           <h2 className="font-display font-semibold text-gray-900 mb-4">Change password</h2>

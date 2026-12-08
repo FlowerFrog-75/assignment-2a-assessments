@@ -158,11 +158,11 @@ export default function PublicVerification({ setPage }: Props) {
       <div className="max-w-5xl mx-auto px-6 py-10">
         <div className="text-center mb-10">
           <div className="inline-flex items-center gap-2 bg-emerald-50 border border-emerald-100 rounded-full px-4 py-1.5 text-sm text-emerald-700 font-body mb-4">
-            🔒 Blockchain-verified credentials
+            🔒 Checked against the blockchain
           </div>
           <h1 className="font-display font-800 text-3xl text-gray-900 mb-3">Verify a Digital Skills Credential</h1>
           <p className="text-gray-500 font-body text-base max-w-lg mx-auto">
-            Enter a credential ID or scan a QR code to instantly verify the authenticity and current status of any Digital Skills Wallet.
+            Enter the code from a link a student shared with you. You will see the skills they chose to share, checked against the school’s blockchain record.
           </p>
         </div>
 

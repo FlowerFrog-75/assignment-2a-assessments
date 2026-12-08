@@ -24,3 +24,6 @@ dist/
 /.backups/
 deploy/.env
 
+
+# Backup status written by deploy/backup.sh
+/deploy/data/

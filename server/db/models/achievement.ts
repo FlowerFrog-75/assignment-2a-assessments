@@ -1,5 +1,6 @@
 import { SKILL_KEYS } from "../constants";
-import { Schema, model, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { scopedModel } from "../tenant";
 
 /** A badge earned by a student, e.g. "Research Pioneer" or "First Assessment". */
 const achievementSchema = new Schema(
@@ -20,4 +21,4 @@ achievementSchema.index({ student: 1, code: 1 }, { unique: true }); // each badg
 
 export type Achievement = InferSchemaType<typeof achievementSchema>;
 export type AchievementDocument = HydratedDocumentFromSchema<typeof achievementSchema>;
-export const AchievementModel = model("Achievement", achievementSchema);
+export const AchievementModel = scopedModel("Achievement", achievementSchema, "school");

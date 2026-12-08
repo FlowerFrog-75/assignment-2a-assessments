@@ -173,7 +173,7 @@ teacherRoutes.get("/audit-logs", requireAuth(), async (req, res) => {
       if (e.action === "results.view" && e.status === "denied") action = "Results View Blocked";
       return {
         id: `LOG-${String(e.seq).padStart(4, "0")}`,
-        user: e.actor ? (people.get(e.actor.toString()) ?? "Unknown") : e.actorRole === "system" ? "System" : "Unknown",
+        user: e.actorName ?? (e.actor ? (people.get(e.actor.toString()) ?? "Unknown") : e.actorRole === "system" ? "System" : "Unknown"),
         role: e.actorRole === "anonymous" ? "External" : capitalize(e.actorRole),
         action,
         resource: details.label ?? e.resource?.type ?? "-",

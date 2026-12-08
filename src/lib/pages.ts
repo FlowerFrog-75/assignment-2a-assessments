@@ -1,6 +1,7 @@
 import type { Page, UserRole } from '../types';
+import { openedSchool } from './api';
 
-export type Section = 'student' | 'teaching' | 'admin' | 'account';
+export type Section = 'kanavoogle' | 'student' | 'teaching' | 'admin' | 'account';
 
 export interface PageInfo {
   title: string;
@@ -38,11 +39,17 @@ export const PAGES: Record<Exclude<Page, 'login'>, PageInfo> = {
   'blockchain-ledger': { title: 'Blockchain Ledger', section: 'admin', icon: '⛓️', roles: ['admin'], nav: true },
   'admin-school': { title: 'School Settings', section: 'admin', icon: '⚙️', roles: ['admin'], nav: true },
 
-  'access-logging': { title: 'Access Logs', section: 'account', icon: '🔒', roles: ['student', 'teacher', 'admin'], nav: true },
-  account: { title: 'My Account', section: 'account', icon: '🙂', roles: ['student', 'teacher', 'admin'], nav: true },
+  'kanavoogle-schools': { title: 'Schools', section: 'kanavoogle', icon: '🏫', roles: ['kanavoogle'], nav: true },
+  'kanavoogle-status': { title: 'System Status', section: 'kanavoogle', icon: '🩺', roles: ['kanavoogle'], nav: true },
+  'kanavoogle-ledger': { title: 'Blockchain Check', section: 'kanavoogle', icon: '⛓️', roles: ['kanavoogle'], nav: true },
+  'kanavoogle-team': { title: 'Kanavoogle Team', section: 'kanavoogle', icon: '👥', roles: ['kanavoogle'], nav: true },
+
+  'access-logging': { title: 'Access Logs', section: 'account', icon: '🔒', roles: ['student', 'teacher', 'admin', 'kanavoogle'], nav: true },
+  account: { title: 'My Account', section: 'account', icon: '🙂', roles: ['student', 'teacher', 'admin', 'kanavoogle'], nav: true },
 };
 
 export const SECTIONS: Record<Section, { label: string; dot: string; text: string; active: string }> = {
+  kanavoogle: { label: 'Kanavoogle', dot: 'bg-pink-400', text: 'text-pink-400', active: 'bg-pink-600/30 text-pink-200 border border-pink-500/30' },
   student: { label: 'Student', dot: 'bg-orange-400', text: 'text-orange-400', active: 'bg-orange-600/30 text-orange-300 border border-orange-500/30' },
   teaching: { label: 'Teaching', dot: 'bg-emerald-400', text: 'text-emerald-400', active: 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/30' },
   admin: { label: 'Administration', dot: 'bg-blue-400', text: 'text-blue-400', active: 'bg-blue-600/30 text-blue-300 border border-blue-500/30' },
@@ -50,15 +57,23 @@ export const SECTIONS: Record<Section, { label: string; dot: string; text: strin
 };
 
 export function homePage(role: UserRole): Page {
+  if (role === 'kanavoogle') return openedSchool() ? 'admin-overview' : 'kanavoogle-schools';
   return role === 'student' ? 'student-dashboard' : role === 'teacher' ? 'teacher-class' : 'admin-overview';
 }
 
+/** Kanavoogle staff get their own pages, plus the administrator's pages while a school is open. */
 export function canOpen(role: UserRole, page: Page): boolean {
-  return page !== 'login' && PAGES[page].roles.includes(role);
+  if (page === 'login') return false;
+  const roles = PAGES[page].roles;
+  if (role === 'kanavoogle') return roles.includes('kanavoogle') || (Boolean(openedSchool()) && roles.includes('admin'));
+  return roles.includes(role);
 }
 
 /** Label for the Access Logs page, which means something different to each role. */
 export function pageTitle(page: Exclude<Page, 'login'>, role: UserRole): string {
-  if (page === 'access-logging') return role === 'student' ? 'Who Accessed My Data' : role === 'teacher' ? 'Access Logs' : 'Audit Log';
+  if (page === 'access-logging') {
+    if (role === 'kanavoogle') return openedSchool() ? 'School Audit Log' : 'Kanavoogle Audit Log';
+    return role === 'student' ? 'Who Accessed My Data' : role === 'teacher' ? 'Access Logs' : 'Audit Log';
+  }
   return PAGES[page].title;
 }

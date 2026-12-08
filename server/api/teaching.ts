@@ -22,7 +22,7 @@ import {
   type AssessmentTemplateDocument,
   type UserDocument,
 } from "../db/models";
-import { currentUser, requireAuth, requireRole } from "../auth/session";
+import { currentUser, isAdminLike, requireAuth, requireRole } from "../auth/session";
 import { blueprintAvailability, buildPaper, computeResult, newSeed } from "../assessment/engine";
 import { issueRewards, syncLedgerSoon } from "../assessment/coins";
 import { ApiError } from "./data";
@@ -208,7 +208,7 @@ async function editableTemplate(req: Request): Promise<AssessmentTemplateDocumen
   const me = currentUser(req);
   const template = await AssessmentTemplateModel.findById(objectId(req.params.id, "template"));
   if (!template) throw new ApiError(404, "template_not_found", "Assessment template not found");
-  if (me.role !== "admin" && !template.createdBy.equals(me._id)) {
+  if (!isAdminLike(me) && !template.createdBy.equals(me._id)) {
     throw new ApiError(403, "forbidden", "Only the teacher who created this template (or an administrator) can change it");
   }
   return template;
@@ -259,7 +259,7 @@ teachingRoutes.get("/templates/:id", ...staff, async (req, res) => {
   const classIds = template.assignments.map((a) => a.classGroup);
   const classes = await ClassGroupModel.find({ _id: { $in: classIds } }, { name: 1, students: 1 }).lean();
   const attempts = await AssessmentAttemptModel.find({ template: template._id }, { status: 1, classGroup: 1 }).lean();
-  const myClasses = await ClassGroupModel.find(me.role === "admin" ? { archived: false } : { teachers: me._id, archived: false }, { name: 1 }).sort({ name: 1 }).lean();
+  const myClasses = await ClassGroupModel.find(isAdminLike(me) ? { archived: false } : { teachers: me._id, archived: false }, { name: 1 }).sort({ name: 1 }).lean();
   const author = await names([template.createdBy]);
   res.json({
     id: template._id.toString(),
@@ -275,7 +275,7 @@ teachingRoutes.get("/templates/:id", ...staff, async (req, res) => {
     durationMinutes: template.durationMinutes,
     blueprint: await blueprintAvailability(template),
     createdBy: author.get(template.createdBy.toString()) ?? "",
-    canEdit: me.role === "admin" || template.createdBy.equals(me._id),
+    canEdit: isAdminLike(me) || template.createdBy.equals(me._id),
     locked: attempts.length > 0,
     assignments: template.assignments.map((a) => {
       const c = classes.find((x) => x._id.equals(a.classGroup));
@@ -435,7 +435,7 @@ teachingRoutes.post("/templates/:id/duplicate", ...staff, async (req, res) => {
   const me = currentUser(req);
   const source = await AssessmentTemplateModel.findById(objectId(req.params.id, "template")).lean();
   if (!source) throw new ApiError(404, "template_not_found", "Assessment template not found");
-  if (me.role !== "admin" && !source.createdBy.equals(me._id)) {
+  if (!isAdminLike(me) && !source.createdBy.equals(me._id)) {
     throw new ApiError(403, "forbidden", "You can only duplicate templates you created");
   }
   const { _id, createdAt, updatedAt, publishedAt, assignments, status, createdBy, ...rest } = source as Record<string, unknown>;
@@ -452,7 +452,7 @@ teachingRoutes.put("/templates/:id/assignments/:classId", ...staff, async (req, 
   if (!template) throw new ApiError(404, "template_not_found", "Assessment template not found");
   if (template.status !== "published") throw new ApiError(409, "not_published", "Publish the template before assigning it");
   const classId = objectId(req.params.classId, "class");
-  const classGroup = await ClassGroupModel.findOne({ _id: classId, archived: false, ...(me.role === "admin" ? {} : { teachers: me._id }) });
+  const classGroup = await ClassGroupModel.findOne({ _id: classId, archived: false, ...(isAdminLike(me) ? {} : { teachers: me._id }) });
   if (!classGroup) throw new ApiError(403, "forbidden", "You can only assign assessments to your own classes");
   const dueAt = req.body?.dueAt ? new Date(`${req.body.dueAt}T23:59:00`) : undefined;
   if (dueAt && Number.isNaN(dueAt.getTime())) throw new ApiError(400, "invalid_date", "That due date isn't valid");
@@ -470,7 +470,7 @@ teachingRoutes.delete("/templates/:id/assignments/:classId", ...staff, async (re
   const template = await AssessmentTemplateModel.findById(objectId(req.params.id, "template"));
   if (!template) throw new ApiError(404, "template_not_found", "Assessment template not found");
   const classId = objectId(req.params.classId, "class");
-  if (me.role !== "admin" && !(await ClassGroupModel.exists({ _id: classId, teachers: me._id }))) {
+  if (!isAdminLike(me) && !(await ClassGroupModel.exists({ _id: classId, teachers: me._id }))) {
     throw new ApiError(403, "forbidden", "You can only change assignments for your own classes");
   }
   template.assignments = template.assignments.filter((a) => !a.classGroup.equals(classId)) as typeof template.assignments;
@@ -481,7 +481,7 @@ teachingRoutes.delete("/templates/:id/assignments/:classId", ...staff, async (re
 
 /** Teachers mark attempts from their own classes; admins can mark any. */
 async function markingScope(me: UserDocument) {
-  if (me.role === "admin") return {};
+  if (isAdminLike(me)) return {};
   const classes = await ClassGroupModel.find({ teachers: me._id }, { _id: 1 }).lean();
   return { classGroup: { $in: classes.map((c) => c._id) } };
 }

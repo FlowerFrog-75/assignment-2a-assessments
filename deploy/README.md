@@ -1,125 +1,98 @@
-# Deploying
+# Installing and running
 
-One Linux server running everything in Docker. Caddy handles HTTPS; the app, MongoDB and Fabric only listen locally.
+One server runs everything in Docker: the database, the blockchain, the app and an HTTPS web server. Many schools share it, each with its own database.
 
 ```
-Internet ─443─▶ Caddy ─▶ app (:4000) ─▶ MongoDB (mongodb/)
-                                     └▶ Fabric (fabric/)
+Internet ─443─▶ Caddy (HTTPS) ─▶ app ─▶ MongoDB (platform + one database per school)
+                                     └▶ Fabric (schools and Kanavoogle both endorse every coin)
 ```
 
 ## You need
 
-- A Linux server with 2+ cores, 4 GB+ RAM and 40 GB+ disk
-- Docker with the Compose plugin, Node.js 22 and pnpm
-- A domain with a DNS A record pointing at the server
-- Ports 80 and 443 open. Keep 27017, 7051 and 9051 closed.
-- Outbound HTTPS to `api.anthropic.com` if you use the AI features
+- An Ubuntu or Debian server with 2+ cores, 4 GB+ memory and 20 GB+ free disk, reachable from the internet
+- A web address (for example `wallet.kanavoogle.com`) with a DNS A record pointing at the server. Without one, the installer uses the server's IP address and browsers show a certificate warning.
+- Ports 80 and 443 open to the internet. Nothing else needs to be open.
 
-## Steps
+## Install
 
-1. **Get the code**
-
-   ```bash
-   sudo mkdir -p /opt/dsw && sudo chown "$USER" /opt/dsw
-   git clone <repository-url> /opt/dsw && cd /opt/dsw
-   pnpm install
-   ```
-
-2. **Start MongoDB.** Set strong, different passwords in `mongodb/.env`.
-
-   ```bash
-   cp mongodb/.env.example mongodb/.env
-   pnpm db:up
-   ```
-
-3. **Start Fabric.** The first run takes a few minutes. Back up `fabric/organizations/`: it holds the school's keys.
-
-   ```bash
-   pnpm fabric:up
-   pnpm fabric:status
-   ```
-
-4. **Configure the app** in `deploy/.env`:
-
-   ```bash
-   cp deploy/.env.example deploy/.env
-   ```
-
-   | Setting | Value |
-   | --- | --- |
-   | `DOMAIN` | e.g. `wallet.yourschool.edu.au` |
-   | `APP_SECRET` | `openssl rand -hex 32`. Keep a copy somewhere safe. |
-   | `MONGODB_URI` | The app user and password from `mongodb/.env`, host `mongodb` |
-   | `APP_UID` / `APP_GID` | `id -u` and `id -g` of the user who ran `fabric:up` |
-   | `ANTHROPIC_API_KEY` | Optional. Turns on the AI features. |
-   | `SAMPLE_SCHOOL` | Leave unset on a real school's server |
-
-5. **Start it**
-
-   ```bash
-   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
-   curl https://wallet.yourschool.edu.au/api/health
-   ```
-
-   Health should show `"status":"ok"`, with MongoDB and Fabric `ok`, and `ai.mode` set to `claude` if you added a key.
-
-6. **Create the first admin.** Get the one-time setup code from the log, open your domain and choose **Set up your school**.
-
-   ```bash
-   docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs app | grep -A1 "setup code"
-   ```
-
-   Then, in the app: School Settings, then people (create them, or share the staff and class codes), then classes. To turn on AI marking help, use School Settings → AI assistant.
-
-7. **Optional: starter questions** (28, pending teacher approval)
-
-   ```bash
-   docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec app node_modules/.bin/tsx server/scripts/starter-items.ts
-   ```
-
-8. **Backups.** Saves MongoDB, Fabric keys and ledger, and `deploy/.env`, keeping 14 days. Copy the folder off the server too.
-
-   ```bash
-   sudo mkdir -p /srv/dsw-backups && sudo chown "$USER" /srv/dsw-backups
-   crontab -e   # 30 2 * * * /opt/dsw/deploy/backup.sh /srv/dsw-backups >> /var/log/dsw-backup.log 2>&1
-   ```
-
-   Restore the database with `mongodb/restore.sh <archive>`.
-
-## Updating
+Sign in to the server and run:
 
 ```bash
-cd /opt/dsw && git pull && pnpm install
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+curl -fsSL https://raw.githubusercontent.com/FlowerFrog-75/assignment-2a-assessments/main/install.sh -o install.sh && sudo bash install.sh
 ```
 
-Indexes are checked at start-up. On shutdown, AI jobs still running are marked failed so teachers can start them again.
+It asks for:
+- the web address
+- the first Kanavoogle person's name, email and password (or makes a temporary one)
+- optionally, an Anthropic API key for the AI assistant
 
-## Checks
+Then it does the rest in about 10 minutes:
+- installs Docker if needed
+- starts the database, the blockchain and the app
+- gets an HTTPS certificate
+- creates the Kanavoogle account
+- makes a first backup and schedules one every night at 2:30
+- installs the `dsw` command
 
-- `pnpm ledger:verify` compares the ledger with the database. It's read-only and safe to run from cron.
-- Coins are written to the ledger on release and retried every 5 minutes if Fabric is down. Admins see each coin's status under **Skill Coins**.
+The summary is saved in `/root/dsw-install-summary.txt`.
+
+If something goes wrong, the installer says what to do. Fix it and run the same command again. Running it on a server that's already installed updates it instead.
+
+## First steps in the browser
+
+1. Open the web address and sign in as Kanavoogle. You'll set up an authenticator app (Microsoft Authenticator, Google Authenticator or similar) the first time.
+2. **Schools → Add a school.** Give the school's administrator the sign-in details shown; they choose their own password and set up 2FA at first sign-in.
+3. The school's administrator adds staff and students (or shares the staff and class sign-up codes), creates classes, and teachers take it from there.
+
+**Open school** lets Kanavoogle work inside a school, with a banner saying so. **System status** shows anything that needs attention, and **Blockchain check** compares every school with Kanavoogle's copy of the ledger.
+
+## Looking after it
+
+Always run `dsw` with `sudo`:
+
+| Command | What it does |
+| --- | --- |
+| `sudo dsw status` | Is everything working? Start here. |
+| `sudo dsw restart` | Start everything again |
+| `sudo dsw backup` | Back up now (also runs every night at 2:30, into `/var/backups/dsw`) |
+| `sudo dsw restore` | Put back a backup (asks before replacing anything) |
+| `sudo dsw update` | Install the latest version |
+| `sudo dsw logs` | Recent messages, to send to support |
+| `sudo dsw add-kanavoogle-user` | Add a Kanavoogle account (also possible on the **Kanavoogle Team** page) |
+| `sudo dsw reset-password <email>` | New temporary password for anyone who's locked out, including the last Kanavoogle account |
+| `sudo dsw set-ai-key` | Turn on the AI assistant |
+| `sudo dsw ledger-check` | Compare every school with the blockchain |
+
+Copy `/var/backups/dsw` to another place now and then: a backup on the same server doesn't help if the server is lost. Keep a copy of `/opt/dsw/deploy/.env` and `/opt/dsw/mongodb/.env` somewhere safe too. They hold the passwords, and `APP_SECRET`: if it's lost, every staff member has to set up 2FA again.
+
+## Trying it on a Windows PC
+
+For a demo only: it's reachable just from that PC.
+
+1. Install Docker Desktop and turn on **Settings → Resources → WSL integration** for Ubuntu (install Ubuntu with `wsl --install -d Ubuntu`).
+2. In the Ubuntu window, run the install command above and enter `localhost` as the web address.
+3. Open **https://localhost** and accept the certificate warning.
+
+Nightly backups need cron running in WSL; run `sudo dsw backup` by hand instead.
 
 ## Demo servers only
 
-Set `SAMPLE_SCHOOL=on`, start on an empty database, then:
+To add the sample school (password123 logins, no 2FA), add `SAMPLE_SCHOOL=on` to `/opt/dsw/deploy/.env`, run `sudo dsw restart`, then:
 
 ```bash
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec app node_modules/.bin/tsx server/scripts/sample-school.ts --i-understand
+cd /opt/dsw && sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec app node_modules/.bin/tsx server/scripts/sample-school.ts --i-understand --url https://your-address
 ```
 
-Sample accounts use `password123` and skip 2FA. Never turn this on for a real school.
+Never turn this on for real schools: the status page warns while it's on.
 
 ## Troubleshooting
 
 | Problem | Fix |
 | --- | --- |
-| Certificate error | Check DNS and ports 80/443, then `docker compose ... logs caddy` |
-| Health: MongoDB not ok | `pnpm db:up`; check `MONGODB_URI` matches `mongodb/.env` |
-| Health: Fabric not ok | `pnpm fabric:status`; check `APP_UID`/`APP_GID` own `fabric/organizations` |
-| AI buttons disabled | Set `ANTHROPIC_API_KEY` and restart; health should show `ai.mode: "claude"` |
-| AI job fails with "key was rejected" | The key is wrong or revoked |
-| Lost 2FA phone | Admin → Users → **Reset 2FA** |
-| Forgotten password | Admin → Users → **Reset password** |
-| Only admin locked out | `exec app node_modules/.bin/tsx server/scripts/create-admin.ts --email <email> --reset-password` |
-| `APP_SECRET` lost | Set a new one; an admin resets every staff member's 2FA |
+| Installer: "another program is already using port 80/443" | Stop the other web server (`sudo systemctl stop apache2 nginx`), run the installer again |
+| Installer: the database "rejects the new password" | A database from an earlier install is still there. The message gives the command to remove it. |
+| Certificate warning in the browser | The web address's DNS doesn't point at the server yet, or you installed without one. Fix the DNS; Caddy gets the certificate on its own. |
+| `dsw status` shows something not running | `sudo dsw restart`, then `sudo dsw status` again |
+| Coins "waiting for the blockchain" | They retry every 5 minutes. If the number doesn't go down, `sudo dsw restart`. |
+| Lost authenticator phone | Kanavoogle: Schools → **Reset a password**, or `sudo dsw reset-password <email>` |
+| A whole school must stop using it | Kanavoogle: Schools → **Pause** (nothing is deleted) |

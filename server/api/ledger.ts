@@ -154,8 +154,8 @@ ledgerRoutes.get("/ledger/overview", requireAuth(), requireRole("admin"), async 
     network: {
       channel: ledgerChannel(),
       chaincode: ledgerChaincode(),
-      // The school's display name comes from School Settings; its blockchain identity is SchoolMSP.
-      organisations: Object.values(LEDGER_ORGS).map((org) => ({ id: org.mspId, name: org.mspId === "SchoolMSP" ? (school?.name ?? org.name) : org.name, role: org.role })),
+      // Every school on this installation issues through the SchoolMSP identity.
+      organisations: Object.values(LEDGER_ORGS).map((org) => ({ id: org.mspId, name: org.mspId === "SchoolMSP" ? `Schools on this platform (including ${school?.name ?? "this school"})` : org.name, role: org.role })),
       endorsementPolicy: "AND('SchoolMSP.peer', 'KanavoogleMSP.peer')",
     },
   });
