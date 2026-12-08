@@ -29,6 +29,7 @@
     "ledger:sync": "tsx server/scripts/ledger-sync.ts",
     "ledger:verify": "tsx server/scripts/ledger-verify.ts",
     "ai:smoke": "tsx server/scripts/ai-smoke.ts",
+    "ai:check": "tsx server/scripts/ai-check.ts",
     "test:isolation": "tsx server/scripts/isolation-test.ts"
   },
   "dependencies": {

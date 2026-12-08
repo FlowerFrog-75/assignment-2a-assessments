@@ -84,3 +84,4 @@ Set the Anthropic API key with `sudo dsw set-ai-key` (or `ANTHROPIC_API_KEY` loc
 | `pnpm ledger:verify` | Check every school against the ledger (`--school`, `--probe`) |
 | `pnpm test:isolation` | Prove schools can't see each other's data (needs MongoDB; creates and removes two test schools) |
 | `pnpm ai:smoke` | Test the AI workflow with a scripted client (needs MongoDB) |
+| `pnpm ai:check` | Check the real AI works with your key, and why not |

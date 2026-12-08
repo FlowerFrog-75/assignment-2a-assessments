@@ -166,6 +166,33 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
+/** The question writer's request. `pnpm ai:check` sends the same shape. */
+export function authorParams(messages: Anthropic.Beta.BetaMessageParam[], maxTokens = 16000) {
+  return {
+    model: aiModel(),
+    max_tokens: maxTokens,
+    ...fallbackFor(aiModel()),
+    system: [{ type: "text" as const, text: AUTHOR_SYSTEM, cache_control: { type: "ephemeral" as const } }],
+    tools: TOOLS,
+    tool_choice: { type: "auto" as const },
+    output_config: { effort: "high" as const },
+    messages,
+  };
+}
+
+/** The reviewer's request. */
+export function validatorParams(content: string, maxTokens = 16000) {
+  const model = validatorModel();
+  return {
+    model,
+    max_tokens: maxTokens,
+    ...fallbackFor(model),
+    system: VALIDATOR_SYSTEM,
+    messages: [{ role: "user" as const, content }],
+    output_config: { format: betaZodOutputFormat(VerdictsSchema), effort: "high" as const },
+  };
+}
+
 /** The part of the Anthropic client the agents use, so tests can pass a fake. */
 export type ClaudeClient = Pick<Anthropic, "beta">;
 
@@ -274,16 +301,7 @@ async function authorLoop(client: ClaudeClient, firstMessage: string, request: I
   let nudges = 0;
 
   for (let turn = 0; turn < maxTurns && left() > 0; turn++) {
-    const response = await client.beta.messages.create({
-      model: aiModel(),
-      max_tokens: 16000,
-      ...fallbackFor(aiModel()),
-      system: [{ type: "text", text: AUTHOR_SYSTEM, cache_control: { type: "ephemeral" } }],
-      tools: TOOLS,
-      tool_choice: { type: "auto" },
-      output_config: { effort: "high" },
-      messages,
-    });
+    const response = await client.beta.messages.create(authorParams(messages));
     addUsage(usage, response.usage);
     checkStop(response);
     messages.push({ role: "assistant", content: response.content });
@@ -350,15 +368,7 @@ async function authorLoop(client: ClaudeClient, firstMessage: string, request: I
 
 async function validate(client: ClaudeClient, drafts: Draft[], request: ItemRequest, log: Log, usage: Usage): Promise<Verdict[]> {
   await log("validator", `Reviewing ${drafts.length} question${drafts.length === 1 ? "" : "s"} without seeing how they were written.`);
-  const model = validatorModel();
-  const response = await client.beta.messages.parse({
-    model,
-    max_tokens: 16000,
-    ...fallbackFor(model),
-    system: VALIDATOR_SYSTEM,
-    messages: [{ role: "user", content: itemsForReview(drafts, request) }],
-    output_config: { format: betaZodOutputFormat(VerdictsSchema), effort: "high" },
-  });
+  const response = await client.beta.messages.parse(validatorParams(itemsForReview(drafts, request)));
   addUsage(usage, response.usage);
   checkStop(response);
   const parsed = response.parsed_output;

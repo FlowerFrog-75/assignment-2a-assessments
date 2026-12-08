@@ -60,7 +60,8 @@ Always run `dsw` with `sudo`:
 | `sudo dsw logs` | Recent messages, to send to support |
 | `sudo dsw add-kanavoogle-user` | Add a Kanavoogle account (also possible on the **Kanavoogle Team** page) |
 | `sudo dsw reset-password <email>` | New temporary password for anyone who's locked out, including the last Kanavoogle account |
-| `sudo dsw set-ai-key` | Turn on the AI assistant |
+| `sudo dsw set-ai-key` | Turn on the AI assistant (checks it works afterwards) |
+| `sudo dsw ai-check` | Check the AI assistant works, and say why if it doesn't |
 | `sudo dsw ledger-check` | Compare every school with the blockchain |
 
 Copy `/var/backups/dsw` to another place now and then: a backup on the same server doesn't help if the server is lost. Keep a copy of `/opt/dsw/deploy/.env` and `/opt/dsw/mongodb/.env` somewhere safe too. They hold the passwords, and `APP_SECRET`: if it's lost, every staff member has to set up 2FA again.
@@ -96,4 +97,5 @@ Never turn this on for real schools: the status page warns while it's on.
 | `dsw status` shows something not running | `sudo dsw restart`, then `sudo dsw status` again |
 | Coins "waiting for the blockchain" | They retry every 5 minutes. If the number doesn't go down, `sudo dsw restart`. |
 | Lost authenticator phone | Kanavoogle: Schools → **Reset a password**, or `sudo dsw reset-password <email>` |
+| AI: "The AI service refused the request" or "run out of credit" | `sudo dsw ai-check` shows the reason. Out of credit: add credit in the Anthropic Console under Billing. |
 | A whole school must stop using it | Kanavoogle: Schools → **Pause** (nothing is deleted) |

@@ -94,7 +94,7 @@ The mode is **claude** when `ANTHROPIC_API_KEY` is set, **offline** when `AI_OFF
 
 Limits: one running job per teacher (a job older than 30 minutes counts as timed out), `AI_DAILY_JOBS` per day (20), `AI_MAX_ITEMS_PER_JOB` (10), and a rate limit on marking suggestions. Jobs still running when the server stops or restarts are marked failed. Every AI action is audit-logged.
 
-`pnpm ai:smoke` runs the whole workflow against a scripted client and a real MongoDB, without an API key.
+`pnpm ai:smoke` runs the whole workflow against a scripted client and a real MongoDB, without an API key. `pnpm ai:check` sends two small real requests with your key and prints the reason if they fail.
 
 ## Collections
 

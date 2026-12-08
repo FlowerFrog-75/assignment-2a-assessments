@@ -169,7 +169,12 @@ cmd_set_ai_key() {
   chmod 600 "$env.tmp" && mv "$env.tmp" "$env"
   dc up -d >/dev/null
   wait_healthy || true
-  if health | grep -q '"mode":"claude"'; then good "AI assistant is on"; else bad "The app didn't pick up the key. Run: sudo dsw logs"; fi
+  if health | grep -q '"mode":"claude"'; then good "AI assistant is on"; else bad "The app didn't pick up the key. Run: sudo dsw logs"; return 1; fi
+  cmd_ai_check
+}
+
+cmd_ai_check() {
+  app_script ai-check.ts
 }
 
 cmd_ledger_check() {
@@ -189,6 +194,7 @@ dsw: look after the Digital Skills Wallet server. Always run it with sudo.
   sudo dsw add-kanavoogle-user     Add a Kanavoogle account
   sudo dsw reset-password <email>  New temporary password for anyone who is locked out
   sudo dsw set-ai-key              Turn on the AI assistant
+  sudo dsw ai-check                Check the AI assistant works, and say why if not
   sudo dsw ledger-check            Compare every school with the blockchain
 
 Schools, people and passwords are managed in the browser by Kanavoogle staff.
@@ -205,6 +211,7 @@ case "${1:-help}" in
   add-kanavoogle-user) cmd_add_kanavoogle_user ;;
   reset-password) shift; cmd_reset_password "${1:-}" ;;
   set-ai-key) cmd_set_ai_key ;;
+  ai-check) cmd_ai_check ;;
   ledger-check) cmd_ledger_check ;;
   help|--help|-h) cmd_help ;;
   *) cmd_help; exit 1 ;;
