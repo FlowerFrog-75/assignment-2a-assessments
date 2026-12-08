@@ -70,7 +70,7 @@ Copy `/var/backups/dsw` to another place now and then: a backup on the same serv
 For a demo only: it's reachable just from that PC.
 
 1. Install Docker Desktop and turn on **Settings → Resources → WSL integration** for Ubuntu (install Ubuntu with `wsl --install -d Ubuntu`).
-2. In the Ubuntu window, run the install command above and enter `localhost` as the web address.
+2. In the Ubuntu window, run the install command above and press Enter to use `localhost` as the web address. If an earlier trial (for example a `~/dsw` folder) is still there, the installer offers to remove it first.
 3. Open **https://localhost** and accept the certificate warning.
 
 Nightly backups need cron running in WSL; run `sudo dsw backup` by hand instead.
@@ -89,7 +89,8 @@ Never turn this on for real schools: the status page warns while it's on.
 
 | Problem | Fix |
 | --- | --- |
-| Installer: "another program is already using port 80/443" | Stop the other web server (`sudo systemctl stop apache2 nginx`), run the installer again |
+| Installer: "...is using port 80" | The message names the program or Docker container and the command to stop it. Then run the installer again. |
+| Installer: "Found an earlier Digital Skills Wallet" | Type DELETE to remove the old trial or half-finished install (its data goes too), and the installer carries on |
 | Installer: the database "rejects the new password" | A database from an earlier install is still there. The message gives the command to remove it. |
 | Certificate warning in the browser | The web address's DNS doesn't point at the server yet, or you installed without one. Fix the DNS; Caddy gets the certificate on its own. |
 | `dsw status` shows something not running | `sudo dsw restart`, then `sudo dsw status` again |
