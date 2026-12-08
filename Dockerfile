@@ -10,7 +10,8 @@ RUN pnpm build && pnpm prune --prod
 
 FROM node:22-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production API_PORT=4000
+ARG APP_VERSION=unknown
+ENV NODE_ENV=production API_PORT=4000 APP_VERSION=$APP_VERSION
 RUN corepack enable && corepack prepare pnpm@10.34.3 --activate
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist

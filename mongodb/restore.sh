@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ./mongodb/restore.sh mongodb/backups/dsw-20261031-023000.archive.gz
-# REPLACES the current contents of the app database.
+# REPLACES the current contents of the platform and every school in the backup.
 set -euo pipefail
 
 file="${1:?Usage: $0 <backup.archive.gz>}"
@@ -16,7 +16,7 @@ docker compose exec -T mongodb sh -c '
     --username "$MONGO_INITDB_ROOT_USERNAME" \
     --password "$MONGO_INITDB_ROOT_PASSWORD" \
     --authenticationDatabase admin \
-    --nsInclude "$MONGO_APP_DB.*"
+    --nsInclude "$MONGO_APP_DB*.*"
 ' < "$file"
 
 echo "Restored $(basename "$file")"
