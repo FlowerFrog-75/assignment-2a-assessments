@@ -7,6 +7,7 @@ index.ts      Express server: headers, /api, the built app in production, shutdo
 api/          Routes, one file per area
 ai/           Question generator, marking suggestions, offline demo
 auth/         Sessions, role checks, rate limits
+platform/     Creating schools and Kanavoogle accounts, the ledger audit
 assessment/   Paper drawing, marking, coins and achievements
 db/           Connection, constants, Mongoose models
 ledger/       Fabric Gateway client, MongoDB-to-ledger sync, block reader
@@ -26,10 +27,20 @@ Settings come from `.env.local`, then `.env` (see `.env.example`). None have a `
 
 `GET /api/health` reports whether MongoDB and Fabric are reachable, and the AI mode.
 
+## Schools and Kanavoogle (`db/tenant.ts`)
+
+One install serves many schools. Each school has its own database (`<MONGODB_URI database>_school_<web name>`); Kanavoogle's accounts, the school list and the email index live in `<database>_platform`.
+
+- Every model is tenant-scoped: it resolves the current tenant's database on each call, and **throws when no tenant is set**. Requests get one from `loadSession`. Scripts and background jobs use `withTenant(...)` or `forEachSchool(...)`.
+- Emails are unique across the whole install (`accountemails`), so sign-in finds the school from the email. Join codes and share links are found by searching each school.
+- The session cookie holds `<school or platform>.<token>`; a cookie relabelled for another school doesn't match any session there.
+- Kanavoogle accounts exist only in the platform database. They reach `/api/platform/*`, and the admin routes of a school they open with the `X-School` header. The header is ignored for every other account, and on `/auth`, `/platform`, `/signup` and `/verify`. Their actions in a school are audit-logged with their name, and students see them in their access log.
+- `pnpm test:isolation` creates two schools through the API and checks no role can reach the other school's data. Run it after any change to sessions, models or routes.
+
 ## Security
 
 - Passwords use scrypt. Staff must also use a TOTP app; their secrets are encrypted with a key from `APP_SECRET`.
-- Sign-up needs a class code (students) or the staff code (teachers). The first admin needs the one-time setup code from the server log.
+- Sign-up needs a class code (students) or a school's staff code (teachers). The first Kanavoogle account is created by the installer (`pnpm kanavoogle:add`); Kanavoogle creates each school and its first admin.
 - Sessions: a random token in an `HttpOnly`, `SameSite=Strict` cookie. Only its SHA-256 is stored. Sessions last 12 hours.
 - 5 wrong passwords or codes lock an account for 15 minutes. There are also per-account and per-IP rate limits.
 - Every change needs the `X-Requested-With: dsw` header (CSRF).
@@ -43,7 +54,7 @@ All under `/api`. Responses are JSON, errors are `{ "error", "message" }`.
 | Area | Routes | Who |
 | --- | --- | --- |
 | Health | `GET /health` | anyone |
-| Sign-up | `GET /signup/status`, `POST /signup/setup`, `POST /signup/lookup`, `POST /signup`, `POST /me/classes/join` | anyone / student |
+| Sign-up | `GET /signup/status`, `POST /signup/lookup`, `POST /signup`, `POST /me/classes/join` | anyone / student |
 | Join codes | `POST /classes/:id/join-code`, `POST /admin/school/staff-code` | staff |
 | Sign-in | `POST /auth/login`, `/auth/2fa/verify`, `/auth/logout`, `/auth/password`, `/auth/2fa/setup`, `/auth/2fa/enable`; `GET /auth/me` | anyone / signed in |
 | Verification | `GET /verify/:code` | anyone |
@@ -56,6 +67,9 @@ All under `/api`. Responses are JSON, errors are `{ "error", "message" }`.
 | Audit log | `GET /audit-logs` | everyone, filtered by role |
 | Admin | `/admin/overview`, `/admin/school`, `/admin/users`, `/admin/classes`, `/admin/wallet-events`, `POST /admin/ledger/sync` | admin |
 | Ledger | `GET /ledger/overview?wallet=` | admin |
+| Kanavoogle | `GET/POST /platform/schools`, `PATCH /platform/schools/:slug`, `POST /platform/schools/:slug/reset-account`; `GET/POST /platform/team`, `PATCH /platform/team/:id`, `POST /platform/team/:id/reset`; `GET /platform/status`, `GET /platform/ledger` | Kanavoogle |
+
+Kanavoogle can also use every admin and teacher route of a school it has opened (`X-School`).
 
 ## Assessments
 
@@ -89,7 +103,7 @@ The seven skills are defined once in `db/constants.ts`.
 | Collection | Holds | Rules |
 | --- | --- | --- |
 | `users` | Students, teachers, admins | Unique email and wallet ID. Password hash and 2FA secret never returned |
-| `school` | Name, year, term, wallet prefix, AI marking switch | One document |
+| `school` | Name, year, term, wallet prefix, AI marking switch | One document per school database |
 | `sessions` | Signed-in sessions (token hash) | Expire automatically |
 | `classes` | Teaching groups | At least one teacher |
 | `assessmenttemplates` | Assessments, blueprints, class assignments | A published template needs a blueprint |
@@ -102,6 +116,8 @@ The seven skills are defined once in `db/constants.ts`.
 | `teachernotes` | Notes on a student | |
 | `auditlogs` | Sign-ins, data access, admin actions | Append-only and hash-chained |
 | `aijobs` | AI generation jobs and their steps | |
+
+The platform database holds `schools` (web name, name, wallet prefix, paused or not), `accountemails` (email → school), and Kanavoogle's `users`, `sessions` and `auditlogs`.
 
 MongoDB is the app's database; Fabric is the tamper-proof record of coins. The append-only rules stop app bugs, not someone with direct database access, which is why the audit log is hash-chained and coins also go to the ledger.
 

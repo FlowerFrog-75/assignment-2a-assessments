@@ -1,6 +1,6 @@
 # Demo run sheet
 
-About 15 minutes, showing one sample school from the student, teacher, admin and employer side. Use a test machine, never a real school's server.
+About 20 minutes, showing the sample school from the student, teacher, admin and employer side, then Kanavoogle's view across schools. Use a test machine, never a real school's server.
 
 ## Setup (10 minutes before)
 
@@ -11,6 +11,7 @@ git pull && pnpm install
 docker compose -f mongodb/docker-compose.yml down -v && pnpm db:up
 pnpm fabric:clean && pnpm fabric:up
 pnpm sample:school
+pnpm kanavoogle:add --email kanavoogle@demo.test --first Kim --last Demo
 pnpm dev:full                # http://localhost:8443
 ```
 
@@ -71,6 +72,13 @@ Open three browser sessions (cookies are shared per profile) and use the **Try t
 
 Optional: open `http://localhost:8443/join/<class code>` in a private window, sign up a student, and show them in Class Results.
 
+**Kanavoogle (3 min)**
+
+20. Sign in as `kanavoogle@demo.test` with the temporary password from setup (set up 2FA). **Schools** lists every school on the system.
+21. **Add a school**: the new school gets its own database and its own wallet prefix; copy the details for its administrator.
+22. **Open school** on the sample school: a banner shows Kanavoogle is inside it. Open Mia's record, then show her access log: Kanavoogle's visit is there.
+23. **Blockchain check**: every school's coins and results compared with Kanavoogle's own copy of the ledger. **System status**: everything in plain words.
+
 ## Common questions
 
 - **Does the AI mark students?** No. It suggests; the teacher decides and saves. Multiple choice is marked without AI.
@@ -89,6 +97,6 @@ pnpm fabric:clean && pnpm fabric:up
 pnpm sample:school
 ```
 
-`pnpm sample:school` won't run on a database that has accounts.
+`pnpm sample:school` won't run if the sample school already exists.
 
 For a group on their own devices, use a separate demo server with `SAMPLE_SCHOOL=on` (see `deploy/README.md`) and put the class code on screen.

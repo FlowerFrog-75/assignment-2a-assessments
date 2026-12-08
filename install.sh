@@ -238,6 +238,6 @@ chmod 600 "$summary"
 
 echo
 printf '\033[1;32mThe Digital Skills Wallet is installed.\033[0m\n\n'
-cat "$summary" | sed -n '3,9p'
+sed -n '3,12p' "$summary"
 echo
 echo "This summary is saved in $summary (only root can read it)."

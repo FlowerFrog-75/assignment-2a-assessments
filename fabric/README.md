@@ -4,7 +4,7 @@ Skill coins are recorded on a Hyperledger Fabric 2.5 network run by the school a
 
 | Organisation | MSP ID | Runs | Can |
 | --- | --- | --- | --- |
-| School | `SchoolMSP` | peer + chaincode | Issue and revoke coins, read |
+| Schools on this install | `SchoolMSP` | peer + chaincode | Issue and revoke coins, read. Every school shares this identity; wallet ID prefixes keep schools apart. |
 | Kanavoogle | `KanavoogleMSP` | peer + chaincode | Co-endorse every transaction, read |
 | Ordering service | `OrdererMSP` | orderer | Order transactions into blocks |
 
@@ -73,7 +73,7 @@ The app side is in `server/ledger`. The admin **Blockchain Ledger** page shows b
 
 ## Growing the network
 
-This setup suits one school on one server. With more schools: each organisation runs its own nodes, identities come from Fabric CA instead of `cryptogen`, there are three or more orderers, TLS runs between peers and chaincode, keys live in a vault, and new schools join through a channel update and the chaincode's issuer list.
+This setup runs every school through one issuing organisation on one server. With more schools: each organisation runs its own nodes, identities come from Fabric CA instead of `cryptogen`, there are three or more orderers, TLS runs between peers and chaincode, keys live in a vault, and new schools join through a channel update and the chaincode's issuer list.
 
 ## Troubleshooting
 
