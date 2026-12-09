@@ -49,8 +49,15 @@ echo "This takes about 10 minutes. You'll be asked a few questions first."
 
 # --- Already installed? Then this is an update. ---
 if [ -f "$DIR/deploy/.env" ]; then
-  step "Already installed in $DIR: updating it instead"
-  exec "$DIR/deploy/dsw" update
+  step "The Digital Skills Wallet is already installed in $DIR"
+  echo "  Press Enter to update it and keep all its data."
+  echo "  Or type DELETE to remove it completely (every school's data and the blockchain) and install from the beginning."
+  echo "  A last backup is made first, in /var/backups/dsw."
+  if [ "$(answer DSW_EXISTING_INSTALL "Your choice" "")" = DELETE ]; then
+    DSW_DELETE_EVERYTHING=DELETE "$DIR/deploy/dsw" uninstall || fail "the old install couldn't be removed." "Try: sudo dsw uninstall   then run the installer again."
+  else
+    exec "$DIR/deploy/dsw" update
+  fi
 fi
 
 # --- This server ---
