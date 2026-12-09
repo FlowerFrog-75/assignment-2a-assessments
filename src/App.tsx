@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Page } from './types';
 import { AuthProvider, useAuth } from './lib/auth';
-import { canOpen, homePage, PAGES } from './lib/pages';
+import { canOpen, homePage, pageTitle, PAGES } from './lib/pages';
 import Sidebar from './components/Sidebar';
 import TopNav from './components/TopNav';
 import LoginPage from './pages/LoginPage';
