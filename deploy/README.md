@@ -36,7 +36,9 @@ Then it does the rest in about 10 minutes:
 
 The summary is saved in `/root/dsw-install-summary.txt`.
 
-If something goes wrong, the installer says what to do. Fix it and run the same command again. Running it on a server that's already installed updates it instead.
+If something goes wrong, the installer says what to do. Fix it and run the same command again.
+
+Running it on a server that's already installed asks what to do: press Enter to update it (all data is kept), or type DELETE to remove everything and install from the beginning. A last backup is made first, and backups are kept.
 
 ## First steps in the browser
 
@@ -63,6 +65,7 @@ Always run `dsw` with `sudo`:
 | `sudo dsw set-ai-key` | Turn on the AI assistant (checks it works afterwards) |
 | `sudo dsw ai-check` | Check the AI assistant works, and say why if it doesn't |
 | `sudo dsw ledger-check` | Compare every school with the blockchain |
+| `sudo dsw uninstall` | Remove everything: every school's data, the blockchain and `/opt/dsw` (asks first, makes a last backup, keeps `/var/backups/dsw`) |
 
 Copy `/var/backups/dsw` to another place now and then: a backup on the same server doesn't help if the server is lost. Keep a copy of `/opt/dsw/deploy/.env` and `/opt/dsw/mongodb/.env` somewhere safe too. They hold the passwords, and `APP_SECRET`: if it's lost, every staff member has to set up 2FA again.
 
@@ -91,6 +94,7 @@ Never turn this on for real schools: the status page warns while it's on.
 | Problem | Fix |
 | --- | --- |
 | Installer: "...is using port 80" | The message names the program or Docker container and the command to stop it. Then run the installer again. |
+| Want to start again from nothing | Run the install command and type DELETE when it asks, or `sudo dsw uninstall` and then the install command |
 | Installer: "Found an earlier Digital Skills Wallet" | Type DELETE to remove the old trial or half-finished install (its data goes too), and the installer carries on |
 | Installer: the database "rejects the new password" | A database from an earlier install is still there. The message gives the command to remove it. |
 | Certificate warning in the browser | The web address's DNS doesn't point at the server yet, or you installed without one. Fix the DNS; Caddy gets the certificate on its own. |

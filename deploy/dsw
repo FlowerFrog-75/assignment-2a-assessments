@@ -36,8 +36,10 @@ wait_healthy() {
 }
 
 # Older installs gave the app's database account one database only; now every school has its own.
+# The script is sent in, not read from the container's init folder, which some Docker setups leave empty.
 ensure_db_roles() {
-  db exec -T mongodb sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin /docker-entrypoint-initdb.d/01-create-app-user.js' >/dev/null
+  db exec -T mongodb sh -c 'cat >/tmp/dsw-app-user.js && mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin /tmp/dsw-app-user.js; status=$?; rm -f /tmp/dsw-app-user.js; exit $status' \
+    <"$DIR/mongodb/init/01-create-app-user.js" >/dev/null
 }
 
 build_app() {
@@ -177,6 +179,37 @@ cmd_ai_check() {
   app_script ai-check.ts
 }
 
+cmd_uninstall() {
+  bold "Remove the Digital Skills Wallet from this server"
+  echo "  This deletes every school's accounts, results and coins, the blockchain, and $DIR."
+  echo "  Backups in $BACKUPS are kept."
+  local from_installer=no
+  if [ "${DSW_DELETE_EVERYTHING:-}" = DELETE ]; then
+    from_installer=yes
+  else
+    read -r -p "  Type DELETE to remove everything: " reply </dev/tty
+    [ "$reply" = DELETE ] || fail "Nothing was changed."
+  fi
+  if bash "$DIR/deploy/backup.sh" "$BACKUPS" >/dev/null 2>&1; then good "Made a last backup in $BACKUPS"; else bad "Couldn't make a last backup (carrying on)"; fi
+  dc down -v --remove-orphans >/dev/null 2>&1 || true
+  db down -v --remove-orphans >/dev/null 2>&1 || true
+  bash "$DIR/fabric/network.sh" clean >/dev/null 2>&1 || true
+  # Anything left over, including from an earlier trial.
+  docker ps -a --format '{{.Names}}' | grep -E '^dsw-(app|mongodb|fabric)-' | xargs -r docker rm -f >/dev/null 2>&1 || true
+  docker volume ls -q | grep -E '^dsw-(app|mongodb|fabric)_' | xargs -r docker volume rm >/dev/null 2>&1 || true
+  docker network ls --format '{{.Name}}' | grep -xE 'dsw-fabric|dsw-mongodb_default|dsw-app_web' | xargs -r docker network rm >/dev/null 2>&1 || true
+  good "Removed the app, database and blockchain"
+  rm -f /etc/cron.d/dsw-backup /usr/local/bin/dsw
+  cd /
+  rm -rf "$DIR"
+  good "Removed $DIR, the dsw command and the nightly backup"
+  if [ "$from_installer" = no ]; then
+    echo
+    bold "Done. To install again from the beginning, run the install command."
+  fi
+  exit 0
+}
+
 cmd_ledger_check() {
   app_script ledger-verify.ts --probe
 }
@@ -196,6 +229,7 @@ dsw: look after the Digital Skills Wallet server. Always run it with sudo.
   sudo dsw set-ai-key              Turn on the AI assistant
   sudo dsw ai-check                Check the AI assistant works, and say why if not
   sudo dsw ledger-check            Compare every school with the blockchain
+  sudo dsw uninstall               Remove everything (keeps backups), to start again
 
 Schools, people and passwords are managed in the browser by Kanavoogle staff.
 EOF
@@ -213,6 +247,7 @@ case "${1:-help}" in
   set-ai-key) cmd_set_ai_key ;;
   ai-check) cmd_ai_check ;;
   ledger-check) cmd_ledger_check ;;
+  uninstall) cmd_uninstall ;;
   help|--help|-h) cmd_help ;;
   *) cmd_help; exit 1 ;;
 esac
