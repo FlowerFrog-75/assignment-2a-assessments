@@ -1,162 +1,113 @@
-// The admin Blockchain Ledger screen: a wallet read from the ledger, its
-// evidence checked against MongoDB, and recent blocks with their hashes recomputed.
+// The school's Blockchain check: one student's coins and results compared with
+// the blockchain, and, on request, every student's.
 import { Router } from "express";
-import {
-  AssessmentAttemptModel,
-  AssessmentTemplateModel,
-  SKILL_KEYS,
-  UserModel,
-  WalletEventModel,
-  connectToDatabase,
-  currentSchool,
-  walletBalances,
-  type SkillKey,
-} from "../db";
-import {
-  computeEvidenceHash,
-  describeLedgerError,
-  getChainInfo,
-  getLedgerWallet,
-  getRecentBlocks,
-  type BlockSummary,
-  type ChainInfo,
-  type LedgerCoinEvent,
-  type LedgerWallet,
-} from "../ledger";
+import { AssessmentAttemptModel, AssessmentTemplateModel, SKILL_KEYS, UserModel, WalletEventModel, walletBalances, type SkillKey } from "../db";
+import { computeEvidenceHash, describeLedgerError, getLedgerWallet, type LedgerWallet } from "../ledger";
 import { requireAuth, requireRole } from "../auth/session";
-import { LEDGER_ORGS, ledgerChaincode, ledgerChannel } from "../ledger/config";
+import { auditSchoolLedger } from "../platform/ledger-audit";
 
-const BLOCKS_SHOWN = 6;
-
-export type EvidenceRow = {
+export type ResultCheck = {
   attemptId: string;
   title: string;
   subject: string;
   percent: number;
   grade: string | null;
-  currentHash: string;
-  recordedHash: string | null;
-  status: "match" | "mismatch" | "pending";
+  status: "genuine" | "changed" | "waiting";
 };
 
-export type BlockView = BlockSummary & { linksToPrevious: boolean | null };
-
-export type LedgerOverviewData = {
+export type LedgerCheckData = {
+  /** Coin records across the school not yet on the blockchain. */
+  waiting: number;
   students: { walletId: string; name: string }[];
   walletId: string;
   studentName: string | null;
-  schoolBalances: Record<SkillKey, number>;
-  evidence: EvidenceRow[];
-  blockNumbers: Record<string, number | undefined>;
-  ledger:
-    | { ok: true; info: ChainInfo; blocks: BlockView[]; chainIntact: boolean; wallet: LedgerWallet | null }
-    | { ok: false; error: string };
+  reachable: boolean;
+  message: string | null;
+  /** This student's coin records not yet on the blockchain. */
+  studentWaiting: number;
+  skills: { key: SkillKey; onLedger: number; inSchool: number }[];
+  results: ResultCheck[];
 };
 
-function emptyBalances(): Record<SkillKey, number> {
-  return Object.fromEntries(SKILL_KEYS.map((key) => [key, 0])) as Record<SkillKey, number>;
-}
-
-export async function loadLedgerOverview(requestedWallet?: string): Promise<LedgerOverviewData> {
-  await connectToDatabase();
-
-  const studentDocs = await UserModel.find(
-    { role: "student", walletId: { $type: "string" } },
-    { firstName: 1, lastName: 1, walletId: 1 },
-  )
-    .sort({ lastName: 1 })
-    .lean();
+async function loadLedgerCheck(requestedWallet?: string): Promise<LedgerCheckData> {
+  const studentDocs = await UserModel.find({ role: "student", walletId: { $type: "string" } }, { firstName: 1, lastName: 1, walletId: 1 }).sort({ lastName: 1 }).lean();
   const students = studentDocs.map((s) => ({ walletId: s.walletId!, name: `${s.firstName} ${s.lastName}` }));
   const latest = await WalletEventModel.findOne({}, { student: 1 }).sort({ createdAt: -1 }).lean();
   const latestWallet = latest ? studentDocs.find((s) => s._id.equals(latest.student))?.walletId : undefined;
   const walletId = (requestedWallet?.trim() || latestWallet || students[0]?.walletId || "").toUpperCase();
   const student = studentDocs.find((s) => s.walletId === walletId);
+  const waiting = await WalletEventModel.countDocuments({ "ledger.status": { $ne: "committed" } });
 
-  let ledger: LedgerOverviewData["ledger"];
-  try {
-    const [info, recent, wallet] = await Promise.all([
-      getChainInfo(),
-      getRecentBlocks(BLOCKS_SHOWN + 1), // one extra to check the oldest shown block's link
-      walletId ? getLedgerWallet(walletId) : Promise.resolve(null),
-    ]);
-    const blocks: BlockView[] = recent.slice(0, BLOCKS_SHOWN).map((block, i) => ({
-      ...block,
-      // null for the genesis block: nothing older to compare against
-      linksToPrevious: recent[i + 1] ? block.previousHash === recent[i + 1].hash : null,
-    }));
-    const chainIntact =
-      info.currentBlockHash === recent[0]?.hash && blocks.every((b) => b.linksToPrevious !== false);
-    ledger = { ok: true, info, blocks, chainIntact, wallet };
-  } catch (error) {
-    ledger = { ok: false, error: describeLedgerError(error) };
-  }
-
-  const schoolBalances = emptyBalances();
-  const evidence: EvidenceRow[] = [];
-  const blockNumbers: Record<string, number | undefined> = {};
-
-  if (student) {
-    for (const { skill, coins } of await walletBalances(student._id)) schoolBalances[skill] = coins;
-
-    const events = await WalletEventModel.find({ student: student._id }, { type: 1, sourceAttempt: 1, ledger: 1 }).lean();
-    for (const event of events) blockNumbers[event._id.toString()] = event.ledger?.blockNumber ?? undefined;
-
-    const onLedger = new Map<string, LedgerCoinEvent>(
-      ledger.ok && ledger.wallet ? ledger.wallet.events.map((e) => [e.eventId, e]) : [],
-    );
-    const attempts = await AssessmentAttemptModel.find({ student: student._id, status: "released" }).sort({ releasedAt: 1 });
-    const templates = new Map(
-      (await AssessmentTemplateModel.find({ _id: { $in: attempts.map((a) => a.template) } }, { title: 1, subject: 1 }).lean()).map(
-        (t) => [t._id.toString(), t],
-      ),
-    );
-
-    for (const attempt of attempts) {
-      const recordedHash =
-        events
-          .filter((e) => e.type === "issued" && e.sourceAttempt?.equals(attempt._id))
-          .map((e) => onLedger.get(e._id.toString())?.evidenceHash)
-          .find(Boolean) ?? null;
-      const currentHash = computeEvidenceHash(attempt, walletId);
-      const template = templates.get(attempt.template.toString());
-      evidence.push({
-        attemptId: attempt._id.toString(),
-        title: template?.title ?? "Assessment",
-        subject: template?.subject ?? "",
-        percent: attempt.result?.percent ?? 0,
-        grade: attempt.result?.grade ?? null,
-        currentHash,
-        recordedHash,
-        status: !recordedHash ? "pending" : recordedHash === currentHash ? "match" : "mismatch",
-      });
-    }
-  }
-
-  return {
+  const data: LedgerCheckData = {
+    waiting,
     students,
     walletId,
     studentName: student ? `${student.firstName} ${student.lastName}` : null,
-    schoolBalances,
-    evidence,
-    blockNumbers,
-    ledger,
+    reachable: true,
+    message: null,
+    studentWaiting: 0,
+    skills: [],
+    results: [],
   };
+  if (!student) return data;
+
+  let ledger: LedgerWallet | null = null;
+  try {
+    ledger = await getLedgerWallet(walletId);
+  } catch (error) {
+    data.reachable = false;
+    data.message = describeLedgerError(error);
+  }
+
+  const inSchool = new Map((await walletBalances(student._id)).map((b) => [b.skill, b.coins]));
+  data.skills = SKILL_KEYS.map((key) => ({ key, onLedger: ledger?.balances[key] ?? 0, inSchool: inSchool.get(key) ?? 0 })).filter(
+    (s) => s.onLedger || s.inSchool,
+  );
+
+  const events = await WalletEventModel.find({ student: student._id }, { type: 1, sourceAttempt: 1, ledger: 1 }).lean();
+  data.studentWaiting = events.filter((e) => e.ledger?.status !== "committed").length;
+  const recorded = new Map((ledger?.events ?? []).map((e) => [e.eventId, e.evidenceHash]));
+  const attempts = await AssessmentAttemptModel.find({ student: student._id, status: "released" }).sort({ releasedAt: 1 });
+  const templates = new Map(
+    (await AssessmentTemplateModel.find({ _id: { $in: attempts.map((a) => a.template) } }, { title: 1, subject: 1 }).lean()).map((t) => [t._id.toString(), t]),
+  );
+  for (const attempt of attempts) {
+    const hash = events
+      .filter((e) => e.type === "issued" && e.sourceAttempt?.equals(attempt._id))
+      .map((e) => recorded.get(e._id.toString()))
+      .find(Boolean);
+    const template = templates.get(attempt.template.toString());
+    data.results.push({
+      attemptId: attempt._id.toString(),
+      title: template?.title ?? "Assessment",
+      subject: template?.subject ?? "",
+      percent: attempt.result?.percent ?? 0,
+      grade: attempt.result?.grade ?? null,
+      status: !hash ? "waiting" : hash === computeEvidenceHash(attempt, walletId) ? "genuine" : "changed",
+    });
+  }
+  return data;
 }
 
 export const ledgerRoutes = Router();
 
 /** GET /api/ledger/overview?wallet=: administrators only. */
 ledgerRoutes.get("/ledger/overview", requireAuth(), requireRole("admin"), async (req, res) => {
-  const wallet = typeof req.query.wallet === "string" ? req.query.wallet : undefined;
-  const [data, school] = await Promise.all([loadLedgerOverview(wallet), currentSchool()]);
-  res.json({
-    ...data,
-    network: {
-      channel: ledgerChannel(),
-      chaincode: ledgerChaincode(),
-      // Every school on this installation issues through the SchoolMSP identity.
-      organisations: Object.values(LEDGER_ORGS).map((org) => ({ id: org.mspId, name: org.mspId === "SchoolMSP" ? `Schools on this platform (including ${school?.name ?? "this school"})` : org.name, role: org.role })),
-      endorsementPolicy: "AND('SchoolMSP.peer', 'KanavoogleMSP.peer')",
-    },
-  });
+  res.json(await loadLedgerCheck(typeof req.query.wallet === "string" ? req.query.wallet : undefined));
+});
+
+/** GET /api/ledger/check-all: every student with coins compared with the blockchain. */
+ledgerRoutes.get("/ledger/check-all", requireAuth(), requireRole("admin"), async (_req, res) => {
+  try {
+    const audit = await auditSchoolLedger();
+    res.json({
+      reachable: true,
+      checked: audit.wallets.length,
+      problems: audit.problems,
+      waiting: audit.pending,
+      issues: audit.wallets.filter((w) => w.problems.length).map((w) => ({ name: w.name, walletId: w.walletId, problems: w.problems })),
+    });
+  } catch (error) {
+    res.json({ reachable: false, message: describeLedgerError(error), checked: 0, problems: 0, waiting: 0, issues: [] });
+  }
 });

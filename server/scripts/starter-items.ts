@@ -77,7 +77,7 @@ async function loadQuestions() {
       answer: { correctOption: String.fromCharCode(65 + q.correct) },
       points: 1,
       source: "teacher",
-      status: "pending_review",
+      status: "approved",
     });
     added += 1;
   }
@@ -92,7 +92,7 @@ async function loadQuestions() {
       answer: { modelAnswer: q.modelAnswer, rubric: q.rubric },
       points: q.points,
       source: "teacher",
-      status: "pending_review",
+      status: "approved",
     });
     added += 1;
   }

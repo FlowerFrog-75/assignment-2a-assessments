@@ -22,6 +22,7 @@ import { rateLimit } from "../auth/rate-limit";
 import { ApiError, releasedAttempts, skillTotals } from "./data";
 import { formatDate, skillLevel } from "./format";
 import { aiMode } from "../ai/provider";
+import { signStatement } from "../security/wallet-key";
 
 export const healthRoutes = Router();
 export const publicRoutes = Router();
@@ -104,25 +105,48 @@ publicRoutes.get("/verify/:code", rateLimit("verify", 300, 10 * 60_000), async (
     details: { label: student.walletId, verified: ledger.verified },
   });
 
+  const name = `${student.firstName} ${student.lastName}`;
+  const school = (await currentSchool())?.name ?? student.school ?? "";
+  const skills = SKILLS.filter((s) => disclosed.includes(s.key)).map((s) => ({
+    key: s.key,
+    name: s.label,
+    level: skillLevel(totals[s.key].percent),
+    score: totals[s.key].percent,
+    coins: balances.get(s.key) ?? 0,
+  }));
+  // What the employer sees, signed with the student's wallet key so it can be checked independently.
+  const statement = JSON.stringify({
+    type: "Digital Skills Wallet credential",
+    walletId: student.walletId,
+    name,
+    school,
+    skills: skills.map((s) => ({ skill: s.key, level: s.level, score: s.score, coins: s.coins })),
+    achievements: achievements.map((a) => a.code),
+    sharedOn: link.createdAt.toISOString(),
+    expires: link.expiresAt?.toISOString() ?? null,
+    signedAt: new Date().toISOString(),
+  });
+  let signature = null;
+  try {
+    signature = await signStatement(student._id, statement);
+  } catch (error) {
+    console.warn("[verify] couldn't sign the credential:", (error as Error).message);
+  }
+
   res.json({
     credential: {
-      name: `${student.firstName} ${student.lastName}`,
+      name,
       id: student.walletId,
-      school: (await currentSchool())?.name ?? student.school ?? "",
+      school,
       grade: `Grade ${student.yearLevel}`,
       issued: formatDate(link.createdAt),
       expires: link.expiresAt ? formatDate(link.expiresAt) : null,
       verified: ledger.verified,
-      skills: SKILLS.filter((s) => disclosed.includes(s.key)).map((s) => ({
-        key: s.key,
-        name: s.label,
-        level: skillLevel(totals[s.key].percent),
-        score: totals[s.key].percent,
-        coins: balances.get(s.key) ?? 0,
-      })),
+      skills,
       achievements: achievements.map((a) => ({ code: a.code, title: a.title })),
     },
     ledger,
+    signature,
   });
   });
 });

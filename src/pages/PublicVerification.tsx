@@ -47,7 +47,47 @@ interface VerifyResponse {
     balanceMismatches?: string[];
     message?: string;
   };
+  /** The credential signed with the student's wallet key (Ed25519). */
+  signature: Signature | null;
 }
+
+interface Signature { algorithm: 'Ed25519'; publicKey: string; fingerprint: string; statement: string; value: string }
+type SignatureCheck = { state: 'valid' | 'invalid' | 'unsupported' | 'missing'; fingerprint?: string; statement?: string };
+
+const fromBase64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+/**
+ * Checks the signature here in the browser, with the public key that came with it,
+ * and that the signed statement says the same as what's shown.
+ */
+async function checkSignature(signature: Signature | null, credential: VerifyResponse['credential']): Promise<SignatureCheck> {
+  if (!signature) return { state: 'missing' };
+  const base = { fingerprint: signature.fingerprint, statement: signature.statement };
+  let key: CryptoKey;
+  try {
+    key = await crypto.subtle.importKey('spki', fromBase64(signature.publicKey), { name: 'Ed25519' }, false, ['verify']);
+  } catch (error) {
+    return { ...base, state: (error as Error).name === 'NotSupportedError' || !crypto?.subtle ? 'unsupported' : 'invalid' };
+  }
+  try {
+    const ok = await crypto.subtle.verify({ name: 'Ed25519' }, key, fromBase64(signature.value), new TextEncoder().encode(signature.statement));
+    const signed = JSON.parse(signature.statement) as { walletId: string; skills: { skill: string; score: number; coins: number }[] };
+    const same =
+      signed.walletId === credential.id &&
+      signed.skills.length === credential.skills.length &&
+      credential.skills.every((s) => signed.skills.some((x) => x.skill === s.key && x.score === s.score && x.coins === s.coins));
+    return { ...base, state: ok && same ? 'valid' : 'invalid' };
+  } catch {
+    return { ...base, state: 'invalid' };
+  }
+}
+
+const SIGNATURE_TEXT: Record<SignatureCheck['state'], string> = {
+  valid: 'Signed with the student’s wallet key, and the signature was checked in your browser.',
+  invalid: 'The signature doesn’t match what is shown. Don’t rely on this credential.',
+  unsupported: 'Your browser can’t check Ed25519 signatures. The blockchain check still applies; a current Chrome, Edge, Firefox or Safari can check it.',
+  missing: 'This credential came without a signature. The blockchain check still applies.',
+};
 
 const SKILL_BADGE: Record<string, string> = Object.fromEntries(walletData.skills.map((s) => [s.name, s.badge]));
 const ACHIEVEMENT_BADGE: Record<string, string> = {
@@ -79,6 +119,7 @@ export default function PublicVerification({ setPage }: Props) {
   const [message, setMessage] = useState('');
   const [source, setSource] = useState<DataSource | null>(null);
   const [checking, setChecking] = useState(false);
+  const [signature, setSignature] = useState<SignatureCheck | null>(null);
 
   const verify = async (input: string) => {
     const code = input.trim();
@@ -88,15 +129,18 @@ export default function PublicVerification({ setPage }: Props) {
     setChecking(false);
     if (result.kind === 'ok') {
       const { credential, ledger } = result.data;
+      const signed = await checkSignature(result.data.signature, credential);
+      setSignature(signed);
       setCard({
         ...credential,
         skills: credential.skills.map((s) => ({ name: s.name, level: s.level, score: s.score, badge: SKILL_BADGE[s.name] ?? '⭐' })),
         achievements: credential.achievements.map((a) => ({ title: a.title, badge: ACHIEVEMENT_BADGE[a.title] ?? '🏅' })),
       });
       setLedger(ledger);
-      setOutcome(credential.verified ? 'verified' : 'unverified');
+      setOutcome(credential.verified && signed.state !== 'invalid' ? 'verified' : 'unverified');
       setSource('live');
     } else if (result.kind === 'error') {
+      setSignature(null);
       setCard(null);
       setLedger(null);
       setOutcome('not-found');
@@ -204,6 +248,11 @@ export default function PublicVerification({ setPage }: Props) {
                       ? `This credential is authentic and current as of ${new Date().toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric' })}`
                       : message}
                 </div>
+                {signature && (
+                  <div className={`text-xs font-body mt-1 ${signature.state === 'valid' ? 'text-emerald-700' : signature.state === 'invalid' ? 'text-red-700 font-semibold' : 'text-gray-600'}`}>
+                    {signature.state === 'valid' ? '✓ ' : signature.state === 'invalid' ? '✗ ' : ''}{SIGNATURE_TEXT[signature.state]}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -276,6 +325,17 @@ export default function PublicVerification({ setPage }: Props) {
                 </div>
               ))}
             </div>
+
+            {signature?.statement && (
+              <details className="mb-4 text-xs font-body text-gray-500">
+                <summary className="cursor-pointer select-none">Signature details</summary>
+                <p className="mt-2">
+                  Ed25519 signature by the student&apos;s wallet key, fingerprint <span className="font-mono text-gray-700">{signature.fingerprint}</span>. The school, Kanavoogle and the
+                  blockchain each use their own keys; this one only signs what the student shares.
+                </p>
+                <pre className="mt-2 p-3 rounded-lg bg-gray-50 border border-[#F0F2F7] whitespace-pre-wrap break-all font-mono text-[11px] text-gray-700">{signature.statement}</pre>
+              </details>
+            )}
 
             <div className="border-t border-[#F0F2F7] pt-4 flex items-center justify-between text-xs text-gray-400 font-body">
               <span>Issued by {walletData.school} · Digital Skills Wallet</span>

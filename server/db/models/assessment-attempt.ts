@@ -37,6 +37,7 @@ const skillScoreSchema = new Schema(
     score: { type: Number, required: true, min: 0 },
     maxScore: { type: Number, required: true, min: 0 },
     percent: { type: Number, required: true, min: 0, max: 100 },
+    coins: { type: Number, min: 0 }, // 10 × each question's complexity, scaled by marks earned
   },
   { _id: false },
 );

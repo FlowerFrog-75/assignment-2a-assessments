@@ -10,18 +10,17 @@ import {
 } from "../db/models";
 import { describeLedgerError, syncWalletEventsToLedger } from "../ledger";
 import { currentSchoolTenant, platformTenant, withTenant } from "../db/tenant";
-import { COINS_PER_POINT } from "./engine";
 
 function isDuplicate(error: unknown) {
   return (error as { code?: number })?.code === 11000;
 }
 
-/** 10 coins per mark, per skill. Safe to call twice: unique indexes stop duplicates. */
+/** One coin record per skill, worth the coins earned on that skill's questions. Safe to call twice: unique indexes stop duplicates. */
 export async function issueRewards(attempt: AssessmentAttemptDocument, actor?: Types.ObjectId) {
   if (attempt.status !== "released" || !attempt.result) throw new Error("Only released results earn coins");
   let issued = 0;
   for (const s of attempt.result.skillScores) {
-    const coins = Math.round(s.score * COINS_PER_POINT);
+    const coins = s.coins ?? 0;
     if (coins < 1) continue;
     try {
       await WalletEventModel.create({
@@ -29,7 +28,7 @@ export async function issueRewards(attempt: AssessmentAttemptDocument, actor?: T
         skill: s.skill,
         type: "issued",
         coins,
-        reason: `${s.score}/${s.maxScore} in ${skillLabel(s.skill as SkillKey)}`,
+        reason: `${s.score}/${s.maxScore} marks in ${skillLabel(s.skill as SkillKey)}`,
         sourceAttempt: attempt._id,
         actor,
       });

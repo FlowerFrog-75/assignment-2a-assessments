@@ -144,11 +144,8 @@ async function main() {
   const { execSync } = await import("node:child_process");
   // tsx directly, not pnpm: pnpm may try to reach the internet first, which a locked-down server can't.
   execSync("node_modules/.bin/tsx server/scripts/starter-items.ts --school riverside", { stdio: "ignore" });
-  for (const item of (await teacher.call("GET", "/teaching/items?status=pending_review")).items) {
-    await teacher.call("POST", `/teaching/items/${item.id}/review`, { decision: "approve", comments: "Checked for accuracy and level." });
-  }
   const answerKey = new Map<string, string>((await teacher.call("GET", "/teaching/items?status=approved")).items.map((i: any) => [i.id, i.answer.correctOption]));
-  step("28 starter questions approved by the teacher");
+  step(`${answerKey.size} starter questions loaded`);
 
   const now = Date.now();
   for (const [t, tpl] of TEMPLATES.entries()) {

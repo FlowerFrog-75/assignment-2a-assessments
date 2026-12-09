@@ -120,7 +120,7 @@ export default function DigitalWallet({ setPage }: Props) {
 
       <div className="grid grid-cols-3 gap-5">
         <div className="col-span-2 flex flex-col gap-5">
-          <ChartCard title={coinHeadline} subtitle="Coins come from released assessment results: 10 per mark in each skill. The level is your overall score in that skill.">
+          <ChartCard title={coinHeadline} subtitle="Coins come from released results. Each question is worth 10 coins per complexity level (level 1 = 10, level 5 = 50), and part marks earn part of it. The level is your overall score in that skill.">
             <ul className="space-y-2 font-body">
               {rankedSkills.map((s) => (
                 <li key={s.name} className="grid items-center gap-3" style={{ gridTemplateColumns: 'minmax(9rem, 12rem) 1fr 4.5rem 6.5rem' }} title={`${s.name}: ${s.coins} coins${s.assessed ? `, ${s.progress}% (${levelOf(s.progress)})` : ', not assessed yet'}`}>

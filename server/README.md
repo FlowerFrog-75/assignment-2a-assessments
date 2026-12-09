@@ -73,11 +73,11 @@ Kanavoogle can also use every admin and teacher route of a school it has opened 
 
 ## Assessments
 
-1. Teachers add questions (or load the starter set) and approve them. Only approved questions go on papers.
+1. Teachers write questions (or load the starter set); these are approved when saved. AI-generated questions wait for a teacher to approve them. Only approved questions go on papers.
 2. A template's blueprint sets how many questions to draw per skill and complexity. It can only be published if the bank has enough.
 3. Each paper is drawn with a stored random seed, so it can always be rebuilt. Answers autosave and the server enforces the timer.
 4. Multiple choice is marked automatically. Teachers mark written answers.
-5. On release the student earns 10 coins per mark in each skill, and the coins are written to Fabric in the background with the result's SHA-256.
+5. On release the student earns coins for each question: 10 × its complexity (level 1 = 10, level 5 = 50), scaled by the share of its marks they got (`questionCoins` in `assessment/engine.ts`). Coins are totalled per skill and written to Fabric in the background with the result's SHA-256. Percent and grade still come from marks.
 
 ## AI (`ai/`)
 
@@ -88,13 +88,13 @@ The mode is **claude** when `ANTHROPIC_API_KEY` is set, **offline** when `AI_OFF
 1. The author agent uses three tools: `search_item_bank` (approved questions as examples), `check_similarity` (avoid near-duplicates) and `submit_item` (checked on the server; errors go back to the agent).
 2. A separate validator call sees only the finished questions. It checks the answer key, that there's one best answer, the skill, the complexity and the reading level.
 3. Failed questions get one rewrite and are checked again.
-4. Passing questions are saved as `pending_review`, failing ones as `draft`. A teacher approves every question before it can be used.
+4. Passing questions are saved as `pending_review`, failing ones as `draft`. A teacher approves every AI question before it can be used. Editing one that isn't approved yet keeps it waiting.
 
 **Marking** (`marking-agent.ts`): suggested marks with reasons, and a feedback draft. Only when an admin has turned on AI marking. The AI gets the question, guide, model answer and answer text, never a name or ID. Nothing is saved until the teacher saves it.
 
 Limits: one running job per teacher (a job older than 30 minutes counts as timed out), `AI_DAILY_JOBS` per day (20), `AI_MAX_ITEMS_PER_JOB` (10), and a rate limit on marking suggestions. Jobs still running when the server stops or restarts are marked failed. Every AI action is audit-logged.
 
-`pnpm ai:smoke` runs the whole workflow against a scripted client and a real MongoDB, without an API key.
+`pnpm ai:smoke` runs the whole workflow against a scripted client and a real MongoDB, without an API key. `pnpm ai:check` sends two small real requests with your key and prints the reason if they fail.
 
 ## Collections
 
@@ -102,12 +102,12 @@ The seven skills are defined once in `db/constants.ts`.
 
 | Collection | Holds | Rules |
 | --- | --- | --- |
-| `users` | Students, teachers, admins | Unique email and wallet ID. Password hash and 2FA secret never returned |
+| `users` | Students, teachers, admins | Unique email and wallet ID. Password hash, 2FA secret and the private half of a student's wallet key (Ed25519, encrypted with `APP_SECRET`) never returned |
 | `school` | Name, year, term, wallet prefix, AI marking switch | One document per school database |
 | `sessions` | Signed-in sessions (token hash) | Expire automatically |
 | `classes` | Teaching groups | At least one teacher |
 | `assessmenttemplates` | Assessments, blueprints, class assignments | A published template needs a blueprint |
-| `assessmentitems` | Question bank | Only a teacher can approve. Answer keys hidden by default |
+| `assessmentitems` | Question bank | Staff-written questions are approved on save; AI questions need a teacher's approval. Answer keys hidden by default |
 | `assessmentattempts` | A student's sitting and result | One open attempt per student per template |
 | `walletevents` | Coins issued and revoked, with ledger status | Append-only. No double issuing |
 | `achievements` | Badges | One of each per student |

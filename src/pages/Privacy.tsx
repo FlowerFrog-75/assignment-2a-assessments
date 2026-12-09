@@ -10,6 +10,7 @@ interface Consents {
   history: { id: string; teacher: string; active: boolean; grantedAt: string; revokedAt: string | null }[];
 }
 interface Links {
+  keyFingerprint: string | null;
   links: { id: string; label: string; skills: string[]; includeAchievements: boolean; created: string; expires: string | null; status: 'active' | 'expired' | 'revoked'; views: number; lastViewed: string | null }[];
 }
 
@@ -18,6 +19,7 @@ const sampleConsents: Consents = {
   history: [],
 };
 const sampleLinks: Links = {
+  keyFingerprint: '3f9a 61c2 0be4 d871 5a2c 9e10 77b3 c4f5',
   links: [{ id: 'l', label: 'Work experience application', skills: ['Research', 'Collaboration'], includeAchievements: true, created: '20 Oct 2026', expires: '19 Nov 2026', status: 'active', views: 2, lastViewed: '22 Oct 2026' }],
 };
 
@@ -123,6 +125,10 @@ export default function Privacy({ setPage }: Props) {
           </div>
         )}
         <p className="text-xs text-gray-400 font-body mt-3">For your privacy the code is shown only once, when you create the link. If you lose it, turn the link off and make a new one.</p>
+        <p className="text-xs text-gray-400 font-body mt-1">
+          What an employer sees is signed with your own wallet key, so they can check nobody changed it.
+          {links.data.keyFingerprint ? <> Your key&apos;s fingerprint: <span className="font-mono text-gray-600">{links.data.keyFingerprint}</span>.</> : ' Your key is made when you create your first link.'}
+        </p>
       </Card>
 
       <Card className="mb-6">

@@ -48,7 +48,7 @@ const STATUS: Record<Item['status'], { label: string; tone: 'gray' | 'green' | '
 
 const COMPLEXITY = ['', '1 · Recall', '2 · Apply', '3 · Analyse', '4 · Evaluate', '5 · Create'];
 
-function ItemForm({ item, subjects, onClose, onSaved }: { item: Item | null; subjects: string[]; onClose: () => void; onSaved: () => void }) {
+function ItemForm({ item, subjects, onClose, onSaved }: { item: Item | null; subjects: string[]; onClose: () => void; onSaved: (status: Item['status']) => void }) {
   const [form, setForm] = useState({
     subject: item?.subject ?? subjects[0] ?? '',
     skill: item?.skill ?? 'analytical-thinking',
@@ -79,9 +79,10 @@ function ItemForm({ item, subjects, onClose, onSaved }: { item: Item | null; sub
       answer: { correctOption: form.correctOption, modelAnswer: form.modelAnswer, rubric: form.rubric },
     };
     try {
-      if (item) await apiSend('PUT', `/teaching/items/${item.id}`, body);
-      else await apiSend('POST', '/teaching/items', body);
-      onSaved();
+      const saved = item
+        ? await apiSend<{ status: Item['status'] }>('PUT', `/teaching/items/${item.id}`, body)
+        : await apiSend<{ status: Item['status'] }>('POST', '/teaching/items', body);
+      onSaved(saved.status);
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.message : 'Could not save');
     } finally {
@@ -97,7 +98,7 @@ function ItemForm({ item, subjects, onClose, onSaved }: { item: Item | null; sub
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button accent="emerald" busy={busy} onClick={save}>{item ? 'Save (back to review)' : 'Add question'}</Button>
+          <Button accent="emerald" busy={busy} onClick={save}>{item ? 'Save' : 'Add question'}</Button>
         </>
       }
     >
@@ -131,6 +132,7 @@ function ItemForm({ item, subjects, onClose, onSaved }: { item: Item | null; sub
         {form.type === 'multiple_choice' ? (
           <div className="sm:col-span-4 space-y-2">
             <div className="text-xs font-semibold text-gray-700 font-body">Options (select the correct one)</div>
+            <p className="text-xs text-gray-500 font-body">Each student sees them in a different order, so avoid “all of the above” or options that refer to other letters.</p>
             {form.options.map((text, i) => {
               const key = String.fromCharCode(65 + i);
               return (
@@ -211,7 +213,7 @@ export default function ItemBank(_: Props) {
         eyebrow="Teaching"
         accent="emerald"
         title="Question bank"
-        subtitle={aiOff ? `Only approved questions go on papers. ${AI_OFF_MESSAGE}` : 'Only approved questions go on papers.'}
+        subtitle={`Questions you write can go on papers straight away. AI-generated questions wait until a teacher approves them.${aiOff ? ` ${AI_OFF_MESSAGE}` : ''}`}
         actions={
           <>
             <span title={aiOff ? AI_OFF_MESSAGE : undefined}>
@@ -258,7 +260,7 @@ export default function ItemBank(_: Props) {
       ) : d.items.length === 0 ? (
         <Card>
           <EmptyState icon="🗃️" title="No questions here">
-            Add questions with “New question”. A starter set for the seven skills can be loaded on the server with <code>pnpm db:starter-items</code>.
+            Write one with “New question”.
           </EmptyState>
         </Card>
       ) : (
@@ -314,9 +316,13 @@ export default function ItemBank(_: Props) {
           item={editing === 'new' ? null : editing}
           subjects={d.subjects}
           onClose={() => setEditing(null)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setEditing(null);
-            setNotice({ tone: 'green', text: 'Saved. The question is waiting for review.' });
+            setNotice({
+              tone: 'green',
+              text: saved === 'approved' ? 'Saved. The question can now appear on papers.' : 'Saved. It was drafted by AI, so it still needs approving before it can go on papers.',
+            });
+            if (saved === 'approved' && status && status !== 'approved') setStatus('approved');
             items.reload();
           }}
         />

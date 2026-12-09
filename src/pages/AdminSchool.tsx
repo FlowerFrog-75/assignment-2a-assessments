@@ -194,13 +194,6 @@ export default function AdminSchool(_: Props) {
         {!saved && <p className="text-xs text-gray-500 font-body mt-2">Save the school settings first.</p>}
         {aiMessage && <p className="text-xs text-gray-500 font-body mt-2" aria-live="polite">{aiMessage}</p>}
       </Card>
-      <Card className="mt-6">
-        <h2 className="font-display font-semibold text-gray-900 mb-2">Blockchain identity</h2>
-        <p className="text-sm text-gray-500 font-body">
-          On the Hyperledger Fabric network this school is the <strong>SchoolMSP</strong> organisation. Its certificates are created when the network is set up
-          on the server (see <code>fabric/README.md</code>), not here.
-        </p>
-      </Card>
     </div>
   );
 }

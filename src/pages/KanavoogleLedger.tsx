@@ -14,11 +14,11 @@ interface SchoolCheck {
   issues: { walletId: string; problems: string[] }[];
   error?: string;
 }
-interface LedgerCheck { chain: { ok: boolean; blocks?: number; message?: string }; readAs: string; checkedAt: string; schools: SchoolCheck[] }
+interface LedgerCheck { chain: { ok: boolean; blocks?: number; linksChecked?: number; intact?: boolean; message?: string }; readAs: string; checkedAt: string; schools: SchoolCheck[] }
 
 // Design preview sample data, same shape as GET /api/platform/ledger.
 const sample: LedgerCheck = {
-  chain: { ok: true, blocks: 214 },
+  chain: { ok: true, blocks: 214, linksChecked: 20, intact: true },
   readAs: 'KanavoogleMSP',
   checkedAt: '8 Dec 2026, 3:10 pm',
   schools: [
@@ -31,7 +31,7 @@ export default function KanavoogleLedger(_: Props) {
   const check = useApiData('/platform/ledger', sample);
   if (!check.ready) return <PageStatus error={check.error} onRetry={check.reload} />;
   const { chain, schools, checkedAt, readAs } = check.data;
-  const problems = schools.reduce((t, s) => t + s.problems + (s.error ? 1 : 0), 0);
+  const problems = schools.reduce((t, s) => t + s.problems + (s.error ? 1 : 0), 0) + (chain.ok && chain.intact === false ? 1 : 0);
 
   return (
     <div className="p-6 max-w-5xl">
@@ -50,9 +50,11 @@ export default function KanavoogleLedger(_: Props) {
             {problems ? `${problems} problem${problems === 1 ? '' : 's'} found` : 'Every school matches the blockchain'}
           </div>
           <p className={`text-sm mt-1 ${problems ? 'text-red-700' : 'text-emerald-700'}`}>
-            {problems
-              ? 'A result that no longer matches its fingerprint was changed after its coins were recorded. Open the school to look into it.'
-              : `${chain.blocks} blocks. Coin balances and result fingerprints agree for every student.`}
+            {chain.intact === false
+              ? 'The newest blocks don\'t link up: a block doesn\'t match the fingerprint stored in the block after it. Compare the peers\' copies before issuing more coins.'
+              : problems
+                ? 'A result that no longer matches its fingerprint was changed after its coins were recorded. Open the school to look into it.'
+                : `${chain.blocks} blocks; the newest ${chain.linksChecked} link correctly. Coin balances and result fingerprints agree for every student.`}
           </p>
         </div>
       )}
