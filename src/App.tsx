@@ -46,7 +46,7 @@ function Shell() {
   const { state } = useAuth();
   const [page, setPageState] = useState<Page>(() => pageFromHash() ?? 'login');
   const [publicVerify, setPublicVerify] = useState(isVerifyLink);
-
+  
   const setPage = (next: Page) => {
     if (next === 'public-verification' && state.status !== 'signed-in') {
       setPublicVerify(true);
@@ -65,9 +65,29 @@ function Shell() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
-
   // After sign-in (or a role change), stay on the requested page if allowed, else go home.
   const role = state.status === 'signed-in' ? state.user.role : null;
+
+  const titlePage: Page = role
+    ? (canOpen(role, page) ? page : homePage(role))
+    : page;
+
+  const documentTitle = publicVerify
+    ? 'Verify a Credential'
+    : state.status === 'loading'
+      ? 'Loading'
+      : state.status === 'signed-out'
+        ? 'Sign in'
+        : state.user.setupRequired
+          ? 'Account Setup'
+          : role
+            ? (titlePage === 'login' ? 'Sign in' : pageTitle(titlePage, role))
+            : 'Digital Skills Wallet';
+
+  useEffect(() => {
+    document.title = `${documentTitle} | Digital Skills Wallet`;
+  }, [documentTitle]);
+  
   useEffect(() => {
     if (role) setPageState((current) => (canOpen(role, current) ? current : homePage(role)));
     else setPageState((current) => (state.status === 'loading' ? current : 'login'));
