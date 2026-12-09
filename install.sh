@@ -54,7 +54,15 @@ if [ -f "$DIR/deploy/.env" ]; then
   echo "  Or type DELETE to remove it completely (every school's data and the blockchain) and install from the beginning."
   echo "  A last backup is made first, in /var/backups/dsw."
   if [ "$(answer DSW_EXISTING_INSTALL "Your choice" "")" = DELETE ]; then
-    DSW_DELETE_EVERYTHING=DELETE "$DIR/deploy/dsw" uninstall || fail "the old install couldn't be removed." "Try: sudo dsw uninstall   then run the installer again."
+    # Done here rather than by the installed dsw command, which may be older than this installer.
+    if bash "$DIR/deploy/backup.sh" /var/backups/dsw >>"$LOG" 2>&1; then good "Made a last backup in /var/backups/dsw"; else warn "Couldn't make a last backup (carrying on)"; fi
+    docker compose -f "$DIR/deploy/docker-compose.yml" --env-file "$DIR/deploy/.env" down -v --remove-orphans >>"$LOG" 2>&1 || true
+    docker compose -f "$DIR/mongodb/docker-compose.yml" down -v --remove-orphans >>"$LOG" 2>&1 || true
+    (cd "$DIR/fabric" && bash network.sh clean) >>"$LOG" 2>&1 || true
+    rm -f /etc/cron.d/dsw-backup /usr/local/bin/dsw
+    rm -rf "$DIR"
+    good "Removed the old install. Its backups are kept in /var/backups/dsw"
+    DSW_DELETE_OLD_INSTALL=DELETE # anything left over is removed below without asking again
   else
     exec "$DIR/deploy/dsw" update
   fi
