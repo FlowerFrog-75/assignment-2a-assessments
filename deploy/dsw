@@ -130,9 +130,13 @@ cmd_restore() {
 }
 
 cmd_update() {
-  bold "Updating"
-  git -C "$DIR" pull --ff-only || fail "Couldn't download the update (someone may have edited files in $DIR). Nothing was changed."
-  good "Downloaded version $(git -C "$DIR" rev-parse --short HEAD)"
+  if [ -z "${DSW_UPDATE_RESTARTED:-}" ]; then
+    bold "Updating"
+    git -C "$DIR" pull --ff-only || fail "Couldn't download the update (someone may have edited files in $DIR). Nothing was changed."
+    good "Downloaded version $(git -C "$DIR" rev-parse --short HEAD)"
+    # Carry on with the version just downloaded, so its fixes apply to this update too.
+    DSW_UPDATE_RESTARTED=1 exec "$DIR/deploy/dsw" update
+  fi
   db up -d --wait >/dev/null
   ensure_db_roles && good "Database account checked"
   build_app >/dev/null && good "App rebuilt"
