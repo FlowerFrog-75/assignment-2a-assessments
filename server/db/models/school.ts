@@ -16,8 +16,21 @@ const schoolSchema = new Schema(
     /** Staff sign-up code (encrypted with server/security/secrets.ts). Anyone with it can create a teacher account. */
     staffCode: { type: String, select: false },
     staffCodeEnabled: { type: Boolean, default: false },
-    /** Let the AI suggest marks and draft feedback (it sees anonymised student answers). Off by default. */
+    /** Let the AI suggest marks and draft feedback. Off by default. */
     aiMarkingEnabled: { type: Boolean, default: false },
+    
+    /** Determines which organisation supplies the Anthropic API key. */
+    aiProvider: {
+      type: String,
+      enum: ["platform", "school"],
+      default: "platform",
+    },
+    
+    /** Encrypted Anthropic API key. Never returned by API responses. */
+    anthropicApiKey: {
+      type: String,
+      select: false,
+    },
     /** Explicitly selects which organisation pays for AI usage. */
     aiProvider: { type: String, enum: ["platform", "school"], default: "platform" },
     /** Encrypted Anthropic API key. Never selected by default or returned by an API. */
