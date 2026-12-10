@@ -8,6 +8,7 @@ export * from "./audit-log";
 export * from "./class-group";
 export * from "./consent";
 export * from "./school";
+export * from "./platform-settings";
 export * from "./school-registry";
 export * from "./session";
 export * from "./teacher-note";
