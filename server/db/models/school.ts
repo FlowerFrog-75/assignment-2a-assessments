@@ -18,6 +18,10 @@ const schoolSchema = new Schema(
     staffCodeEnabled: { type: Boolean, default: false },
     /** Let the AI suggest marks and draft feedback (it sees anonymised student answers). Off by default. */
     aiMarkingEnabled: { type: Boolean, default: false },
+    /** Explicitly selects which organisation pays for AI usage. */
+    aiProvider: { type: String, enum: ["platform", "school"], default: "platform" },
+    /** Encrypted Anthropic API key. Never selected by default or returned by an API. */
+    anthropicApiKey: { type: String, select: false },
   },
   { timestamps: true, collection: "school" },
 );
