@@ -1,17 +1,64 @@
 // Mode: "claude" with ANTHROPIC_API_KEY, "offline" (scripted stand-in) with
 // AI_OFFLINE_DEMO=on or in sample mode without a key, otherwise "off".
 import Anthropic from "@anthropic-ai/sdk";
+import process from "node:process";
 import { sampleModeEnabled } from "../auth/session";
+import { PlatformSettingsModel, SchoolModel } from "../db/models";
+import { platformTenant, tenantContext, withTenant } from "../db/tenant";
+import { decryptSecret } from "../security/secrets";
 
 export type AiMode = "claude" | "offline" | "off";
 
 export const OFFLINE_MODEL = "offline-demo";
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
-export function aiMode(): AiMode {
-  if (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN) return "claude";
+type AiKeyConfig = {
+  provider: "platform" | "school";
+  apiKey: string | null;
+};
+
+async function resolveAiKey(): Promise<AiKeyConfig> {
+  const tenant = tenantContext();
+
+  // School-specific configuration
+  if (tenant?.kind === "school") {
+    const school = await SchoolModel.findOne()
+      .sort({ createdAt: 1 })
+      .select("+anthropicApiKey");
+
+    const provider = school?.aiProvider ?? "platform";
+
+    if (provider === "school") {
+      return {
+        provider: "school",
+        apiKey: school?.anthropicApiKey
+          ? decryptSecret(school.anthropicApiKey)
+          : null,
+      };
+    }
+  }
+
+  // Platform configuration (also used when a school selects "platform")
+  return await withTenant(platformTenant(), async () => {
+    const settings = await PlatformSettingsModel.findOne({ key: "global" })
+      .select("+anthropicApiKey");
+
+    return {
+      provider: "platform" as const,
+      apiKey: settings?.anthropicApiKey
+        ? decryptSecret(settings.anthropicApiKey)
+        : process.env.ANTHROPIC_API_KEY || null,
+    };
+  });
+}
+
+export async function aiMode(): Promise<AiMode> {
+  const { apiKey } = await resolveAiKey();
+
+  if (apiKey) return "claude";
   if (process.env.AI_OFFLINE_DEMO === "on") return "offline";
   if (process.env.AI_OFFLINE_DEMO !== "off" && sampleModeEnabled()) return "offline";
+
   return "off";
 }
 
@@ -23,20 +70,35 @@ export function validatorModel(): string {
   return process.env.AI_VALIDATOR_MODEL || aiModel();
 }
 
-export function aiStatus() {
-  const mode = aiMode();
+export async function aiStatus() {
+  const mode = await aiMode();
+
   return {
     mode,
     model: mode === "claude" ? aiModel() : mode === "offline" ? OFFLINE_MODEL : null,
-    label: mode === "claude" ? `Claude (${aiModel()})` : mode === "offline" ? "Offline demo (not real AI)" : "Not set up",
+    label:
+      mode === "claude"
+        ? `Claude (${aiModel()})`
+        : mode === "offline"
+          ? "Offline demo (not real AI)"
+          : "Not set up",
   };
 }
 
 let client: Anthropic | null = null;
-export function claudeClient(): Anthropic {
-  // No timeout override: the SDK scales its default to the request's max_tokens.
-  client ??= new Anthropic({ maxRetries: 2 });
-  return client;
+export async function claudeClient(): Promise<Anthropic> {
+  const { apiKey } = await resolveAiKey();
+
+  if (!apiKey) {
+    throw new AiError("The selected AI provider has no API key configured.");
+  }
+
+  // Create a client for the selected provider. Do not cache globally:
+  // different schools may have different API keys.
+  return new Anthropic({
+    apiKey,
+    maxRetries: 2,
+  });
 }
 
 const SERVER_FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);

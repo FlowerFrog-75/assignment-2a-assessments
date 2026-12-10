@@ -47,7 +47,8 @@ aiRoutes.get("/ai/status", ...staff, async (_req, res) => {
 
 async function startJob(req: Request, request: ItemRequest, label: string) {
   const me = currentUser(req);
-  const mode = aiMode();
+  const status = await aiStatus();
+  const mode = status.mode;
   if (mode === "off") throw new ApiError(409, "ai_off", "AI isn't set up on this server. An administrator needs to add ANTHROPIC_API_KEY.");
   const active = await AiJobModel.findOne({ requestedBy: me._id, status: { $in: ["queued", "running"] } }, { createdAt: 1 }).sort({ createdAt: -1 });
   if (active && Date.now() - active.createdAt.getTime() > STALE_AFTER_MS) {
@@ -61,7 +62,7 @@ async function startJob(req: Request, request: ItemRequest, label: string) {
   if (total < 1) throw new ApiError(400, "nothing_to_do", "There are no questions to generate.");
   if (total > MAX_ITEMS()) throw new ApiError(400, "too_many", `Ask for at most ${MAX_ITEMS()} questions at a time.`);
 
-  const job = await AiJobModel.create({ kind: "generate_items", status: "running", requestedBy: me._id, params: request, mode, model: aiStatus().model ?? undefined });
+  const job = await AiJobModel.create({ kind: "generate_items", status: "running", requestedBy: me._id, params: request, mode, model: status.model ?? undefined });
   await audit(req, me, "ai.generate", label, { job: job._id.toString(), mode });
 
   const log = (actor: Actor, text: string) => addStep(job._id, actor, text);

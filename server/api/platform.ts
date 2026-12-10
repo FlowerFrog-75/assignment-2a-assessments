@@ -16,6 +16,7 @@ import {
   appendAuditLog,
   listSchools,
   tenantForSlug,
+  PlatformSettingsModel,
   type UserDocument,
 } from "../db/models";
 import { platformTenant, schoolTenant, withTenant } from "../db/tenant";
@@ -26,6 +27,7 @@ import { describeLedgerError, getChainInfo, getRecentBlocks } from "../ledger";
 import { aiStatus } from "../ai/provider";
 import { ApiError } from "./data";
 import { formatTimestamp } from "./format";
+import { encryptSecret } from "../security/secrets";
 
 const CHAIN_BLOCKS_CHECKED = 20;
 
@@ -36,6 +38,81 @@ const kanavoogle = [requireAuth(), requireRole("kanavoogle")];
 function audit(req: Request, me: UserDocument, action: string, label: string) {
   return appendAuditLog({ actor: me._id, actorRole: "kanavoogle", action, ip: req.ip, userAgent: req.get("user-agent"), status: "success", details: { label } });
 }
+
+/** GET /platform/ai: shared AI provider configuration. */
+platformRoutes.get("/ai", ...kanavoogle, async (_req, res) => {
+  const settings = await PlatformSettingsModel.findOne({ key: "global" })
+    .select("+anthropicApiKey");
+
+  const hasStoredPlatformApiKey = Boolean(settings?.anthropicApiKey);
+  const hasEnvironmentApiKey = Boolean(process.env.ANTHROPIC_API_KEY);
+
+  res.json({
+    hasPlatformApiKey: hasStoredPlatformApiKey || hasEnvironmentApiKey,
+    hasStoredPlatformApiKey,
+    hasEnvironmentApiKey,
+    ai: await aiStatus(),
+  });
+});
+
+/** PUT /platform/ai { anthropicApiKey?, clearPlatformApiKey? } */
+platformRoutes.put("/ai", ...kanavoogle, async (req, res) => {
+  const me = currentUser(req);
+  const body = req.body ?? {};
+
+  if (
+    body.anthropicApiKey !== undefined &&
+    typeof body.anthropicApiKey !== "string"
+  ) {
+    throw new ApiError(400, "invalid_field", "Anthropic API key must be text");
+  }
+
+  if (
+    body.clearPlatformApiKey !== undefined &&
+    typeof body.clearPlatformApiKey !== "boolean"
+  ) {
+    throw new ApiError(400, "invalid_field", "clearPlatformApiKey must be true or false");
+  }
+
+  const apiKey = body.anthropicApiKey?.trim() ?? "";
+
+  if (apiKey.length > 500) {
+    throw new ApiError(400, "invalid_field", "Anthropic API key is too long");
+  }
+
+  if (apiKey && body.clearPlatformApiKey === true) {
+    throw new ApiError(400, "invalid_field", "Cannot set and clear the API key at the same time");
+  }
+
+  const settings =
+    (await PlatformSettingsModel.findOne({ key: "global" }).select("+anthropicApiKey")) ??
+    new PlatformSettingsModel({ key: "global" });
+
+  if (apiKey) {
+    settings.anthropicApiKey = encryptSecret(apiKey);
+  } else if (body.clearPlatformApiKey === true) {
+    settings.anthropicApiKey = undefined;
+  }
+
+  await settings.save();
+
+  await audit(
+    req,
+    me,
+    "platform.ai.update",
+    apiKey
+      ? "Platform Anthropic API key updated"
+      : body.clearPlatformApiKey
+        ? "Platform Anthropic API key cleared"
+        : "Platform AI settings checked",
+  );
+
+  res.json({
+    ok: true,
+    hasStoredPlatformApiKey: Boolean(settings.anthropicApiKey),
+    hasEnvironmentApiKey: Boolean(process.env.ANTHROPIC_API_KEY),
+  });
+});
 
 async function schoolFor(slug: string) {
   const tenant = await tenantForSlug(String(slug), { activeOnly: false });
@@ -219,7 +296,7 @@ platformRoutes.get("/status", ...kanavoogle, async (_req, res) => {
     // Not available on this system.
   }
 
-  const ai = aiStatus();
+  const ai = await aiStatus();
   checks.push(
     ai.mode === "claude"
       ? { key: "ai", label: "AI assistant", ok: true, detail: ai.label }

@@ -41,14 +41,16 @@ export async function suggestMarks(questions: MarkInput[], mode: "claude" | "off
   const content = written
     .map((q) => `Answer id: ${q.itemId}\nSkill: ${q.skill}. Maximum marks: ${q.maxPoints}\nQuestion: ${q.prompt}\nMarking guide: ${q.rubric || "(none given: judge against the model answer)"}\nModel answer: ${q.modelAnswer || "(none)"}\nStudent's answer: """${q.answer}"""`)
     .join("\n\n---\n\n");
-  const response = await (client ?? claudeClient()).beta.messages.parse({
-    model: aiModel(),
-    max_tokens: 16000,
-    ...fallbackFor(aiModel()),
-    system: MARKING_SYSTEM,
-    messages: [{ role: "user", content }],
-    output_config: { format: betaZodOutputFormat(MarksSchema), effort: "medium" },
-  });
+const aiClient = client ?? await claudeClient();
+
+const response = await aiClient.beta.messages.parse({
+  model: aiModel(),
+  max_tokens: 16000,
+  ...fallbackFor(aiModel()),
+  system: MARKING_SYSTEM,
+  messages: [{ role: "user", content }],
+  output_config: { format: betaZodOutputFormat(MarksSchema), effort: "medium" },
+});
   checkStop(response);
   if (!response.parsed_output) throw new AiError("The AI's suggestions couldn't be read. Try again.");
   const byId = new Map(response.parsed_output.suggestions.map((s) => [s.itemId, s]));
@@ -76,14 +78,16 @@ export async function draftFeedback(input: FeedbackInput, mode: "claude" | "offl
     "Questions and answers:",
     ...input.questions.map((q, i) => `${i + 1}. [${q.skill}] ${q.prompt}\n   Answer: ${q.answer || "(blank)"}\n   Mark: ${q.points ?? "?"}/${q.maxPoints}`),
   ].join("\n");
-  const response = await (client ?? claudeClient()).beta.messages.parse({
-    model: aiModel(),
-    max_tokens: 4000,
-    ...fallbackFor(aiModel()),
-    system: FEEDBACK_SYSTEM,
-    messages: [{ role: "user", content }],
-    output_config: { format: betaZodOutputFormat(z.object({ feedback: z.string() })), effort: "low" },
-  });
+const aiClient = client ?? await claudeClient();
+
+const response = await aiClient.beta.messages.parse({
+  model: aiModel(),
+  max_tokens: 4000,
+  ...fallbackFor(aiModel()),
+  system: FEEDBACK_SYSTEM,
+  messages: [{ role: "user", content }],
+  output_config: { format: betaZodOutputFormat(z.object({ feedback: z.string() })), effort: "low" },
+});
   checkStop(response);
   if (!response.parsed_output) throw new AiError("The AI's draft couldn't be read. Try again.");
   return response.parsed_output.feedback.trim().slice(0, 4_000);

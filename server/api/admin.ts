@@ -22,6 +22,7 @@ import { ApiError } from "./data";
 import { formatCode, newWalletId, staffCodeInfo } from "./signup";
 import { aiStatus } from "../ai/provider";
 import { formatDate, formatTimestamp } from "./format";
+import { encryptSecret } from "../security/secrets";
 
 export const adminRoutes = Router();
 const admin = [requireAuth(), requireRole("admin")];
@@ -122,10 +123,12 @@ adminRoutes.get("/admin/school", ...admin, async (_req, res) => {
           term: school.term ?? 1,
           walletPrefix: school.walletPrefix ?? "DSW",
           aiMarkingEnabled: Boolean(school.aiMarkingEnabled),
+          aiProvider: school.aiProvider ?? "platform",
+          hasSchoolApiKey: Boolean(school.anthropicApiKey),
         }
       : null,
     ...(await staffCodeInfo()),
-    ai: aiStatus(),
+    ai: await aiStatus(),
   });
 });
 
@@ -157,6 +160,54 @@ adminRoutes.put("/admin/school", ...admin, async (req, res) => {
   await school.save();
   await audit(req, me, "school.update", `School settings saved (${school.name})`);
   res.json({ ok: true });
+});
+
+adminRoutes.put("/admin/school/ai", ...admin, async (req, res) => {
+  const body = req.body ?? {};
+  const aiProvider = body.aiProvider;
+
+  if (aiProvider !== "platform" && aiProvider !== "school") {
+    throw new ApiError(400, "invalid_field", "AI provider must be platform or school");
+  }
+
+  if (
+    body.anthropicApiKey !== undefined &&
+    typeof body.anthropicApiKey !== "string"
+  ) {
+    throw new ApiError(400, "invalid_field", "Anthropic API key must be text");
+  }
+
+  if (body.clearSchoolApiKey !== undefined && typeof body.clearSchoolApiKey !== "boolean") {
+    throw new ApiError(400, "invalid_field", "clearSchoolApiKey must be true or false");
+  }
+
+  const apiKey = body.anthropicApiKey?.trim() ?? "";
+
+  if (apiKey.length > 500) {
+    throw new ApiError(400, "invalid_field", "Anthropic API key is too long");
+  }
+
+  if (apiKey && body.clearSchoolApiKey === true) {
+    throw new ApiError(400, "invalid_field", "Cannot set and clear the API key at the same time");
+  }
+
+  const school = (await SchoolModel.findOne().select("+anthropicApiKey")) ?? new SchoolModel();
+
+  school.aiProvider = aiProvider;
+
+  if (apiKey) {
+    school.anthropicApiKey = encryptSecret(apiKey);
+  } else if (body.clearSchoolApiKey === true) {
+    school.anthropicApiKey = undefined;
+  }
+
+  await school.save();
+
+  res.json({
+    ok: true,
+    aiProvider: school.aiProvider,
+    hasSchoolApiKey: Boolean(school.anthropicApiKey),
+  });
 });
 
 /** GET /api/admin/users?role=&status=&q= */
@@ -331,7 +382,7 @@ async function classFields(body: Record<string, unknown>) {
   ]);
   if (teachers !== new Set(teacherIds.map(String)).size) throw new ApiError(400, "invalid_teacher", "Every teacher must be a staff account");
   if (students !== new Set(studentIds.map(String)).size) throw new ApiError(400, "invalid_student", "Every student must be a student account");
-  const school = await currentSchool();
+  const school = await SchoolModel.findOne().select("+anthropicApiKey");
   return {
     name: text(body.name, "Class name", { required: true, max: 120 })!,
     subject: text(body.subject, "Subject", { required: true, max: 80 })!,

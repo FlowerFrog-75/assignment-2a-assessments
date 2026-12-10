@@ -604,7 +604,7 @@ teachingRoutes.get("/marking/:id", ...staff, async (req, res) => {
 async function aiMarkingMode(): Promise<"claude" | "offline"> {
   const school = await currentSchool();
   if (!school?.aiMarkingEnabled) throw new ApiError(403, "ai_marking_off", "AI marking help is turned off. An administrator can turn it on in School Settings.");
-  const mode = aiMode();
+  const mode = await aiMode();
   if (mode === "off") throw new ApiError(409, "ai_off", "AI isn't set up on this server. An administrator needs to add ANTHROPIC_API_KEY.");
   return mode;
 }

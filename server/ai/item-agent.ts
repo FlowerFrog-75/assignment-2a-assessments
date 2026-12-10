@@ -439,7 +439,7 @@ export async function generateItems(opts: { request: ItemRequest; requestedBy: T
   await log("system", `Request: ${describeTargets(request.targets)} in ${request.subject}${request.topic ? ` (topic: ${request.topic})` : ""}.`);
   if (opts.mode === "offline") return offlineRun(request, requestedBy, log);
 
-  const client = opts.client ?? claudeClient();
+  const client = opts.client ?? await claudeClient();
   const usage: Usage = { inputTokens: 0, outputTokens: 0 };
   const bank = await existingPrompts(request.subject);
   const remaining = request.targets.map((t) => ({ ...t }));

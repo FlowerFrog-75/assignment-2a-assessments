@@ -16,12 +16,12 @@ async function step(label: string, run: () => Promise<unknown>) {
   }
 }
 
-if (aiMode() !== "claude") {
+if (await aiMode() !== "claude") {
   console.log("No Anthropic key is set, so the AI assistant is off. To turn it on: sudo dsw set-ai-key");
   process.exit(1);
 }
 console.log(`Checking the AI assistant (model ${aiModel()}${validatorModel() !== aiModel() ? `, reviewer ${validatorModel()}` : ""})`);
-const client = claudeClient();
+const client = await claudeClient();
 const writer = await step("Question writer", async () => {
   const response = await client.beta.messages.create(authorParams([{ role: "user", content: "This is a connection test. Reply with the single word OK and don't use any tools." }], 2000));
   checkStop(response);
