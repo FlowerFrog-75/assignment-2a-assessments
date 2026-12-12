@@ -65,6 +65,7 @@ Always run `dsw` with `sudo`:
 | `sudo dsw set-ai-key` | Turn on the AI assistant with a key kept on the server (checks it works afterwards). Easier: Kanavoogle's **System Status** page |
 | `sudo dsw ai-check` | Check the AI assistant works, and say why if it doesn't |
 | `sudo dsw ledger-check` | Compare every school with the blockchain |
+| `sudo dsw sample-school` | Add the sample school for demos (never on a real school's server) |
 | `sudo dsw uninstall` | Remove everything: every school's data, the blockchain and `/opt/dsw` (asks first, makes a last backup, keeps `/var/backups/dsw`) |
 
 Copy `/var/backups/dsw` to another place now and then: a backup on the same server doesn't help if the server is lost. Keep a copy of `/opt/dsw/deploy/.env` and `/opt/dsw/mongodb/.env` somewhere safe too. They hold the passwords, and `APP_SECRET`: if it's lost, every staff member has to set up 2FA again.
@@ -81,13 +82,13 @@ Nightly backups need cron running in WSL; run `sudo dsw backup` by hand instead.
 
 ## Demo servers only
 
-To add the sample school (password123 logins, no 2FA), add `SAMPLE_SCHOOL=on` to `/opt/dsw/deploy/.env`, run `sudo dsw restart`, then:
+To add the sample school (made-up students, password123 logins, no 2FA):
 
 ```bash
-cd /opt/dsw && sudo docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec app node_modules/.bin/tsx server/scripts/sample-school.ts --i-understand --url https://your-address
+sudo dsw sample-school
 ```
 
-Never turn this on for real schools: the status page warns while it's on.
+It asks you to type SAMPLE, switches the sample logins on, builds the school and prints the logins. Never do this on a server that real schools use: the status page warns while sample logins are on. To switch them off again: `sudo dsw sample-school off`.
 
 ## Troubleshooting
 

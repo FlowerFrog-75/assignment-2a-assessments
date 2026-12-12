@@ -70,7 +70,7 @@ Sign in with the temporary password it prints, then add a school on the **School
 | Teacher | `teacher@sample.school` | `password123` |
 | Admin | `admin@sample.school` | `password123` |
 
-Sample accounts skip 2FA and only work in sample mode (on in development; on a server set `SAMPLE_SCHOOL=on`). [docs/DEMO.md](docs/DEMO.md) has a demo run sheet.
+Sample accounts skip 2FA and only work in sample mode (on in development; on a demo server run `sudo dsw sample-school`). [docs/DEMO.md](docs/DEMO.md) has a demo run sheet.
 
 ## AI
 

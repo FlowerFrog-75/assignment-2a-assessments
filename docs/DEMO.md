@@ -99,4 +99,4 @@ pnpm sample:school
 
 `pnpm sample:school` won't run if the sample school already exists.
 
-For a group on their own devices, use a separate demo server with `SAMPLE_SCHOOL=on` (see `deploy/README.md`) and put the class code on screen.
+For a group on their own devices, use a separate demo server: run `sudo dsw sample-school` there (see `deploy/README.md`) and put the class code on screen.

@@ -77,6 +77,9 @@ cmd_status() {
   else
     bad "No successful backup recorded. Run: sudo dsw backup"; problems=$((problems + 1))
   fi
+  if grep -qE '^SAMPLE_SCHOOL=on$' "$DIR/deploy/.env"; then
+    bad "Sample logins are on (password123, no two-factor). Fine on a demo server; on a real one run: sudo dsw sample-school off"
+  fi
   local free_pct; free_pct=$((100 - $(df --output=pcent / | tail -1 | tr -dc '0-9')))
   if [ "$free_pct" -lt 10 ]; then bad "Disk almost full ($free_pct% free)"; problems=$((problems + 1)); else good "Disk space ($(df -h --output=avail / | tail -1 | tr -d ' ') free)"; fi
   echo
@@ -214,6 +217,37 @@ cmd_uninstall() {
   exit 0
 }
 
+cmd_sample_school() {
+  local env="$DIR/deploy/.env"
+  if [ "${1:-}" = off ]; then
+    grep -v -E '^SAMPLE_SCHOOL=' "$env" > "$env.tmp" || true
+    chmod 600 "$env.tmp" && mv "$env.tmp" "$env"
+    dc up -d >/dev/null
+    wait_healthy || fail "The app didn't start. Run: sudo dsw logs"
+    good "Sample logins switched off. The sample school's data is kept; Kanavoogle can pause it on the Schools page."
+    return
+  fi
+  bold "Add the sample school (demo and test servers only)"
+  echo "  Adds \"Riverside High School (Sample)\" with made-up students, results and skill coins."
+  echo "  Its logins all use the password password123 and skip two-factor sign-in,"
+  echo "  so never do this on a server that real schools use."
+  if [ "${DSW_SAMPLE_CONFIRM:-}" != SAMPLE ]; then
+    read -r -p "  Type SAMPLE to go ahead: " reply </dev/tty
+    [ "$reply" = SAMPLE ] || fail "Nothing was changed."
+  fi
+  if ! grep -qE '^SAMPLE_SCHOOL=on$' "$env"; then
+    grep -v -E '^SAMPLE_SCHOOL=' "$env" > "$env.tmp" || true
+    echo 'SAMPLE_SCHOOL=on' >> "$env.tmp"
+    chmod 600 "$env.tmp" && mv "$env.tmp" "$env"
+    dc up -d >/dev/null
+    wait_healthy || fail "The app didn't start. Run: sudo dsw logs"
+    good "Sample logins switched on"
+  fi
+  note "Building the sample school. This takes a minute or two."
+  app_script sample-school.ts --i-understand --url "https://$(setting DOMAIN)"
+  note "To switch the sample logins off again: sudo dsw sample-school off"
+}
+
 cmd_ledger_check() {
   app_script ledger-verify.ts --probe
 }
@@ -233,6 +267,8 @@ dsw: look after the Digital Skills Wallet server. Always run it with sudo.
   sudo dsw set-ai-key              Turn on the AI assistant
   sudo dsw ai-check                Check the AI assistant works, and say why if not
   sudo dsw ledger-check            Compare every school with the blockchain
+  sudo dsw sample-school           Add the sample school for demos (never on a real school's server)
+  sudo dsw sample-school off       Switch the sample logins off again
   sudo dsw uninstall               Remove everything (keeps backups), to start again
 
 Schools, people and passwords are managed in the browser by Kanavoogle staff.
@@ -251,6 +287,7 @@ case "${1:-help}" in
   set-ai-key) cmd_set_ai_key ;;
   ai-check) cmd_ai_check ;;
   ledger-check) cmd_ledger_check ;;
+  sample-school) shift; cmd_sample_school "${1:-}" ;;
   uninstall) cmd_uninstall ;;
   help|--help|-h) cmd_help ;;
   *) cmd_help; exit 1 ;;
