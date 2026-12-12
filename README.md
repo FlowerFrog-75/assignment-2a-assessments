@@ -62,8 +62,6 @@ Sign in with the temporary password it prints, then add a school on the **School
 
 ## Sample school
 
-`pnpm sample:school` adds a sample school with a class, a few weeks of results, coins on the ledger, AI questions waiting for review, and one assessment left to sit:
-
 | Role | Email | Password |
 | --- | --- | --- |
 | Student | `student@sample.school` | `password123` |
@@ -78,23 +76,3 @@ Sample accounts skip 2FA and only work in sample mode (on in development; on a d
 - **Suggest marks and draft feedback** for written answers, once a school's admin turns it on in School Settings. Answers are sent without names, and nothing is saved until the teacher saves it.
 
 Kanavoogle sets the Anthropic API key on the **System Status** page, and any school can use its own key instead (**School Settings → AI assistant**). Keys are stored encrypted and never shown again. `sudo dsw set-ai-key` (or `ANTHROPIC_API_KEY` locally) sets a fallback key on the server. Without a key the AI buttons are disabled, except in sample mode, where an offline demo runs the same steps and is labelled *Offline demo · not real AI*.
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `pnpm dev:full` | API and front end together |
-| `pnpm dev` / `pnpm api` | Front end only / API only |
-| `pnpm build` then `pnpm start` | Production build, served by the API (needs `APP_SECRET`) |
-| `pnpm typecheck` | Type-check front end and server |
-| `pnpm db:up` / `db:down` / `db:shell` / `db:logs` / `db:backup` / `db:indexes` | MongoDB |
-| `pnpm kanavoogle:add` | Create a Kanavoogle account |
-| `pnpm account:reset --email <email>` | New temporary password (and 2FA reset) for any account |
-| `pnpm db:starter-items --school <web name>` | Load 28 starter questions into a school, ready to use |
-| `pnpm sample:school` | Add the sample school |
-| `pnpm fabric:up` / `fabric:down` / `fabric:status` / `fabric:clean` | Fabric network |
-| `pnpm ledger:sync` | Write pending coins to the ledger now, for every school (the app also retries on its own) |
-| `pnpm ledger:verify` | Check every school against the ledger (`--school`, `--probe`) |
-| `pnpm test:isolation` | Prove schools can't see each other's data (needs MongoDB; creates and removes two test schools) |
-| `pnpm ai:smoke` | Test the AI workflow with a scripted client (needs MongoDB) |
-| `pnpm ai:check` | Check the real AI works with your key, and why not |
