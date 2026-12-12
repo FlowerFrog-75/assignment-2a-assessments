@@ -44,22 +44,6 @@ The three groups the system serves (students, schools, local businesses) each us
 
 The ledger holds wallet IDs and result fingerprints, never names. [docs/SECURITY.md](docs/SECURITY.md) covers the user groups, the privacy techniques we evaluated and why we chose these; [fabric/README.md](fabric/README.md) covers the network.
 
-## Run it locally
-
-Needs Node.js 22, pnpm and Docker.
-
-```bash
-pnpm install
-cp mongodb/.env.example mongodb/.env   # set the passwords
-cp .env.example .env.local             # use the same app password in MONGODB_URI
-pnpm db:up
-pnpm fabric:up
-pnpm kanavoogle:add --email you@example.com --first Your --last Name
-pnpm dev:full                          # open http://localhost:8443
-```
-
-Sign in with the temporary password it prints, then add a school on the **Schools** page.
-
 ## Sample school
 
 | Role | Email | Password |
