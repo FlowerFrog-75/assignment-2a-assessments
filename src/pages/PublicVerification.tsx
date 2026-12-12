@@ -312,19 +312,23 @@ export default function PublicVerification({ setPage }: Props) {
               ))}
             </div>
 
-            <h2 className="font-display font-600 text-gray-900 mb-4">Verified Achievements</h2>
-            <div className="flex flex-wrap gap-3 mb-6">
-              {walletData.achievements.map((a) => (
-                <div key={a.title} className="flex items-center gap-2 bg-purple-50 border border-purple-100 rounded-full px-3 py-1.5">
-                  <span>{a.badge}</span>
-                  <span className="text-xs font-body font-600 text-purple-700">{a.title}</span>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" className="text-blue-500">
-                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                    <polyline points="22 4 12 14.01 9 11.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                  </svg>
-                </div>
-              ))}
-            </div>
+            {walletData.achievements.length > 0 && (
+              <>
+              <h2 className="font-display font-600 text-gray-900 mb-4">Verified Achievements</h2>
+              <div className="flex flex-wrap gap-3 mb-6">
+                {walletData.achievements.map((a) => (
+                  <div key={a.title} className="flex items-center gap-2 bg-purple-50 border border-purple-100 rounded-full px-3 py-1.5">
+                    <span>{a.badge}</span>
+                    <span className="text-xs font-body font-600 text-purple-700">{a.title}</span>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" className="text-blue-500">
+                      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                      <polyline points="22 4 12 14.01 9 11.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                    </svg>
+                  </div>
+                ))}
+              </div>
+              </>
+            )}
 
             {signature?.statement && (
               <details className="mb-4 text-xs font-body text-gray-500">

@@ -118,6 +118,8 @@ const ACTION_LABELS: Record<string, string> = {
   "template.assign": "Assessment Assigned",
   "template.unassign": "Assessment Unassigned",
   "school.update": "School Settings Changed",
+  "school.ai_key": "AI Key Changed",
+  "platform.ai_key": "Kanavoogle AI Key Changed",
   "user.create": "Account Created",
   "user.update": "Account Updated",
   "user.password.reset": "Password Reset by Admin",

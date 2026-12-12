@@ -27,7 +27,7 @@ import { blueprintAvailability, buildPaper, computeResult, newSeed } from "../as
 import { issueRewards, syncLedgerSoon } from "../assessment/coins";
 import { ApiError } from "./data";
 import { draftFeedback, suggestMarks } from "../ai/marking-agent";
-import { aiMode, aiStatus, describeAiError } from "../ai/provider";
+import { AI_OFF_TEXT, aiMode, aiStatus, describeAiError } from "../ai/provider";
 import { rateLimit } from "../auth/rate-limit";
 import { agoLabel, average, capitalize, formatDate, formatTimestamp, skillName } from "./format";
 
@@ -605,7 +605,7 @@ async function aiMarkingMode(): Promise<"claude" | "offline"> {
   const school = await currentSchool();
   if (!school?.aiMarkingEnabled) throw new ApiError(403, "ai_marking_off", "AI marking help is turned off. An administrator can turn it on in School Settings.");
   const mode = await aiMode();
-  if (mode === "off") throw new ApiError(409, "ai_off", "AI isn't set up on this server. An administrator needs to add ANTHROPIC_API_KEY.");
+  if (mode === "off") throw new ApiError(409, "ai_off", AI_OFF_TEXT);
   return mode;
 }
 
@@ -642,7 +642,7 @@ teachingRoutes.post("/marking/:id/ai-suggest", ...staff, rateLimit("ai-mark", 60
     throw new ApiError(502, "ai_failed", describeAiError(error));
   }
   await audit(req, me, "ai.suggest_marks", `AI suggested marks for ${inputs.length} written answer${inputs.length === 1 ? "" : "s"}`, { subjectStudent: attempt.student, resource: { type: "attempt", id: attempt._id.toString() }, details: { mode } });
-  res.json({ suggestions, ...aiStatus() });
+  res.json({ suggestions, ...(await aiStatus()) });
 });
 
 /** POST /marking/:id/ai-feedback: a draft feedback comment. Never saved. */
@@ -677,7 +677,7 @@ teachingRoutes.post("/marking/:id/ai-feedback", ...staff, rateLimit("ai-feedback
     throw new ApiError(502, "ai_failed", describeAiError(error));
   }
   await audit(req, me, "ai.draft_feedback", "AI drafted feedback", { subjectStudent: attempt.student, resource: { type: "attempt", id: attempt._id.toString() }, details: { mode } });
-  res.json({ feedback, ...aiStatus() });
+  res.json({ feedback, ...(await aiStatus()) });
 });
 
 /** POST /marking/:id { marks: { [itemId]: points }, feedback } */

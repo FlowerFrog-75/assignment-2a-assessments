@@ -7,7 +7,7 @@ import { AiJobModel, AssessmentItemModel, AssessmentTemplateModel, appendAuditLo
 import { currentUser, isAdminLike, requireAuth, requireRole } from "../auth/session";
 import { blueprintAvailability } from "../assessment/engine";
 import { generateItems, planTargets, type ItemRequest, type Target } from "../ai/item-agent";
-import { aiMode, aiStatus, describeAiError } from "../ai/provider";
+import { AI_OFF_TEXT, aiStatus, describeAiError } from "../ai/provider";
 import { ApiError } from "./data";
 
 export const aiRoutes = Router();
@@ -42,14 +42,14 @@ function audit(req: Request, me: UserDocument, action: string, label: string, de
 /** GET /api/ai/status */
 aiRoutes.get("/ai/status", ...staff, async (_req, res) => {
   const school = await currentSchool();
-  res.json({ ...aiStatus(), markingEnabled: Boolean(school?.aiMarkingEnabled) });
+  res.json({ ...(await aiStatus()), markingEnabled: Boolean(school?.aiMarkingEnabled) });
 });
 
 async function startJob(req: Request, request: ItemRequest, label: string) {
   const me = currentUser(req);
   const status = await aiStatus();
   const mode = status.mode;
-  if (mode === "off") throw new ApiError(409, "ai_off", "AI isn't set up on this server. An administrator needs to add ANTHROPIC_API_KEY.");
+  if (mode === "off") throw new ApiError(409, "ai_off", AI_OFF_TEXT);
   const active = await AiJobModel.findOne({ requestedBy: me._id, status: { $in: ["queued", "running"] } }, { createdAt: 1 }).sort({ createdAt: -1 });
   if (active && Date.now() - active.createdAt.getTime() > STALE_AFTER_MS) {
     await failJob(active._id, "Timed out.");

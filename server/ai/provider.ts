@@ -1,64 +1,52 @@
-// Mode: "claude" with ANTHROPIC_API_KEY, "offline" (scripted stand-in) with
-// AI_OFFLINE_DEMO=on or in sample mode without a key, otherwise "off".
+// Which Anthropic key the AI uses: a school's own key if it chose one, else
+// Kanavoogle's shared key (set on the System Status page, or ANTHROPIC_API_KEY
+// on the server). With no key: "offline" (a scripted stand-in) with
+// AI_OFFLINE_DEMO=on or in sample mode, otherwise "off".
 import Anthropic from "@anthropic-ai/sdk";
-import process from "node:process";
 import { sampleModeEnabled } from "../auth/session";
 import { PlatformSettingsModel, SchoolModel } from "../db/models";
 import { platformTenant, tenantContext, withTenant } from "../db/tenant";
 import { decryptSecret } from "../security/secrets";
 
 export type AiMode = "claude" | "offline" | "off";
+/** Where the key in use came from. */
+export type AiKeySource = "school" | "kanavoogle" | "server" | null;
 
 export const OFFLINE_MODEL = "offline-demo";
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
-type AiKeyConfig = {
-  provider: "platform" | "school";
-  apiKey: string | null;
-};
+function decrypted(stored: string | null | undefined, whose: string): string | null {
+  if (!stored) return null;
+  try {
+    return decryptSecret(stored);
+  } catch {
+    // APP_SECRET changed since the key was saved: treat it as missing rather than break every page.
+    console.warn(`[ai] ${whose} Anthropic key can't be decrypted (APP_SECRET changed?). Enter it again.`);
+    return null;
+  }
+}
 
-async function resolveAiKey(): Promise<AiKeyConfig> {
-  const tenant = tenantContext();
-
-  // School-specific configuration
-  if (tenant?.kind === "school") {
-    const school = await SchoolModel.findOne()
-      .sort({ createdAt: 1 })
-      .select("+anthropicApiKey");
-
-    const provider = school?.aiProvider ?? "platform";
-
-    if (provider === "school") {
-      return {
-        provider: "school",
-        apiKey: school?.anthropicApiKey
-          ? decryptSecret(school.anthropicApiKey)
-          : null,
-      };
+async function resolveAiKey(): Promise<{ source: AiKeySource; apiKey: string | null }> {
+  if (tenantContext()?.kind === "school") {
+    const school = await SchoolModel.findOne({}, { aiProvider: 1, anthropicApiKey: 1 }).sort({ createdAt: 1 }).lean();
+    if (school?.aiProvider === "school") {
+      const apiKey = decrypted(school.anthropicApiKey, "The school's");
+      return { source: apiKey ? "school" : null, apiKey };
     }
   }
-
-  // Platform configuration (also used when a school selects "platform")
-  return await withTenant(platformTenant(), async () => {
-    const settings = await PlatformSettingsModel.findOne({ key: "global" })
-      .select("+anthropicApiKey");
-
-    return {
-      provider: "platform" as const,
-      apiKey: settings?.anthropicApiKey
-        ? decryptSecret(settings.anthropicApiKey)
-        : process.env.ANTHROPIC_API_KEY || null,
-    };
+  return withTenant(platformTenant(), async () => {
+    const settings = await PlatformSettingsModel.findOne({ key: "global" }, { anthropicApiKey: 1 }).lean();
+    const stored = decrypted(settings?.anthropicApiKey, "Kanavoogle's");
+    if (stored) return { source: "kanavoogle" as const, apiKey: stored };
+    const fromServer = process.env.ANTHROPIC_API_KEY || null;
+    return { source: fromServer ? ("server" as const) : null, apiKey: fromServer };
   });
 }
 
 export async function aiMode(): Promise<AiMode> {
-  const { apiKey } = await resolveAiKey();
-
-  if (apiKey) return "claude";
+  if ((await resolveAiKey()).apiKey) return "claude";
   if (process.env.AI_OFFLINE_DEMO === "on") return "offline";
   if (process.env.AI_OFFLINE_DEMO !== "off" && sampleModeEnabled()) return "offline";
-
   return "off";
 }
 
@@ -71,35 +59,24 @@ export function validatorModel(): string {
 }
 
 export async function aiStatus() {
-  const mode = await aiMode();
-
+  const { source, apiKey } = await resolveAiKey();
+  const mode: AiMode = apiKey ? "claude" : await aiMode();
   return {
     mode,
     model: mode === "claude" ? aiModel() : mode === "offline" ? OFFLINE_MODEL : null,
-    label:
-      mode === "claude"
-        ? `Claude (${aiModel()})`
-        : mode === "offline"
-          ? "Offline demo (not real AI)"
-          : "Not set up",
+    label: mode === "claude" ? `Claude (${aiModel()})` : mode === "offline" ? "Offline demo (not real AI)" : "Not set up",
+    keySource: mode === "claude" ? source : null,
   };
 }
 
-let client: Anthropic | null = null;
+/** A client with the key for the current school (keys can differ between schools, so none is cached). */
 export async function claudeClient(): Promise<Anthropic> {
   const { apiKey } = await resolveAiKey();
-
-  if (!apiKey) {
-    throw new AiError("The selected AI provider has no API key configured.");
-  }
-
-  // Create a client for the selected provider. Do not cache globally:
-  // different schools may have different API keys.
-  return new Anthropic({
-    apiKey,
-    maxRetries: 2,
-  });
+  if (!apiKey) throw new AiError(AI_OFF_TEXT);
+  return new Anthropic({ apiKey, maxRetries: 2 });
 }
+
+export const AI_OFF_TEXT = "AI isn't set up. Kanavoogle can add an Anthropic API key on the System Status page, or a school administrator can add the school's own key in School Settings.";
 
 const SERVER_FALLBACK_MODELS = new Set(["claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"]);
 
@@ -132,7 +109,7 @@ export function describeAiError(error: unknown): string {
     if (/credit balance/i.test(reason)) return "The Anthropic account has run out of credit. Add credit in the Anthropic Console (Billing), then try again.";
     return reason ? `The AI service refused the request: ${reason}` : "The AI service refused the request (400).";
   }
-  if (error instanceof Anthropic.AuthenticationError) return "The AI key was rejected. Check ANTHROPIC_API_KEY on the server.";
+  if (error instanceof Anthropic.AuthenticationError) return "The Anthropic API key was rejected. Check it in School Settings (the school's own key) or on Kanavoogle's System Status page.";
   if (error instanceof Anthropic.PermissionDeniedError) return "The AI key doesn't have access to this model. Check AI_MODEL on the server.";
   if (error instanceof Anthropic.NotFoundError) return "The AI model wasn't found. Check AI_MODEL on the server.";
   if (error instanceof Anthropic.RateLimitError) return "The AI service is busy. Try again in a minute.";

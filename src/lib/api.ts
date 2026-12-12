@@ -127,9 +127,6 @@ async function apiSendResult<T>(
 export const apiPost = <T>(path: string, body: unknown) =>
   apiSendResult<T>('POST', path, body);
 
-export const apiPut = <T>(path: string, body: unknown) =>
-  apiSendResult<T>('PUT', path, body);
-
 // Requests still running, by path. Identical requests share one fetch, so a
 // screen mounting twice (React's StrictMode does this in development) doesn't
 // call the API twice, or write two audit-log entries for one view.

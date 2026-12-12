@@ -81,7 +81,7 @@ Kanavoogle can also use every admin and teacher route of a school it has opened 
 
 ## AI (`ai/`)
 
-The mode is **claude** when `ANTHROPIC_API_KEY` is set, **offline** when `AI_OFFLINE_DEMO=on` or in sample mode without a key, and **off** otherwise. Offline output is labelled *Offline demo · not real AI*.
+The key is the school's own if it chose one in School Settings, otherwise Kanavoogle's (saved on System Status, or `ANTHROPIC_API_KEY` on the server); keys are encrypted with `APP_SECRET` (`ai/provider.ts`). The mode is **claude** when there is a key, **offline** when `AI_OFFLINE_DEMO=on` or in sample mode without a key, and **off** otherwise. Offline output is labelled *Offline demo · not real AI*.
 
 **Question generator** (`item-agent.ts`). Runs as a background job; the page polls `GET /ai/jobs/:id` and shows each step.
 

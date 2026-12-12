@@ -265,8 +265,8 @@ export default function AdminSchool(_: Props) {
         {loaded.data.ai.mode === 'off' && (
           <div className="mb-4">
             <Alert tone="amber">
-              To turn the AI on, add <code>ANTHROPIC_API_KEY</code> to the server&apos;s environment (<code>deploy/.env</code> in production) and restart the API.
-              The key stays on the server; it is never sent to browsers.
+              No Anthropic API key is set up yet. Choose School-managed above and add your school&apos;s key, or ask Kanavoogle to add the shared one.
+              Keys are stored encrypted on the server and never sent to browsers.
             </Alert>
           </div>
         )}
@@ -274,7 +274,7 @@ export default function AdminSchool(_: Props) {
           <div className="mb-4">
             <Alert tone="amber">
               This server is running a scripted stand-in so the AI screens can be shown without an API key. Its questions and suggestions are not from a real AI model.
-              Add <code>ANTHROPIC_API_KEY</code> on the server for the real thing.
+              Add an Anthropic API key above (or ask Kanavoogle to) for the real thing.
             </Alert>
           </div>
         )}

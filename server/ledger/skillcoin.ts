@@ -77,19 +77,3 @@ export function getLedgerWallet(walletId: string, org: LedgerOrg = "school") {
 export function getLedgerEvent(eventId: string, org: LedgerOrg = "school") {
   return evaluate<LedgerCoinEvent>(org, "GetEvent", [eventId]);
 }
-
-export function getLedgerEventHistory(eventId: string, org: LedgerOrg = "school") {
-  return evaluate<{ txId: string; timestamp: string; isDelete: boolean; value: LedgerCoinEvent | null }[]>(
-    org,
-    "GetEventHistory",
-    [eventId],
-  );
-}
-
-export function verifyEvidenceOnLedger(eventId: string, evidenceHash: string, org: LedgerOrg = "school") {
-  return evaluate<{ eventId: string; matches: boolean; recordedHash: string; txId: string; timestamp: string }>(
-    org,
-    "VerifyEvidence",
-    [eventId, evidenceHash],
-  );
-}

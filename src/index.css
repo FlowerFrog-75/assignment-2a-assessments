@@ -1,11 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+/* Fonts are served from this server, not Google, so page views aren't shared with a third party. */
+@import '@fontsource-variable/outfit';
+@import '@fontsource-variable/inter';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/500.css';
+@import '@fontsource/jetbrains-mono/600.css';
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Outfit', sans-serif;
-  --font-body: 'Inter', sans-serif;
+  --font-display: 'Outfit Variable', sans-serif;
+  --font-body: 'Inter Variable', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
   --color-purple-brand: #7C3AED;
@@ -33,7 +36,7 @@
 }
 
 html, body {
-  font-family: 'Inter', sans-serif;
+  font-family: 'Inter Variable', sans-serif;
   background-color: #F8F9FC;
   color: #111827;
   -webkit-font-smoothing: antialiased;
@@ -41,7 +44,7 @@ html, body {
 }
 
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Outfit', sans-serif;
+  font-family: 'Outfit Variable', sans-serif;
 }
 
 ::-webkit-scrollbar {

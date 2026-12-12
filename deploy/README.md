@@ -62,7 +62,7 @@ Always run `dsw` with `sudo`:
 | `sudo dsw logs` | Recent messages, to send to support |
 | `sudo dsw add-kanavoogle-user` | Add a Kanavoogle account (also possible on the **Kanavoogle Team** page) |
 | `sudo dsw reset-password <email>` | New temporary password for anyone who's locked out, including the last Kanavoogle account |
-| `sudo dsw set-ai-key` | Turn on the AI assistant (checks it works afterwards) |
+| `sudo dsw set-ai-key` | Turn on the AI assistant with a key kept on the server (checks it works afterwards). Easier: Kanavoogle's **System Status** page |
 | `sudo dsw ai-check` | Check the AI assistant works, and say why if it doesn't |
 | `sudo dsw ledger-check` | Compare every school with the blockchain |
 | `sudo dsw uninstall` | Remove everything: every school's data, the blockchain and `/opt/dsw` (asks first, makes a last backup, keeps `/var/backups/dsw`) |

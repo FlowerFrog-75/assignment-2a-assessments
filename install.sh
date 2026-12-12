@@ -183,7 +183,7 @@ fi
 
 echo
 echo "  Optional: an Anthropic API key turns on the AI assistant. Press Enter to skip;"
-echo "  you can add one later with: sudo dsw set-ai-key"
+echo "  you can add one later on Kanavoogle's System Status page, or with: sudo dsw set-ai-key"
 AI_KEY="$(secret DSW_AI_KEY "API key")"
 
 # --- Software ---
