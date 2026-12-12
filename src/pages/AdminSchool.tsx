@@ -16,12 +16,12 @@ interface School {
   academicYear: number;
   term: number;
   walletPrefix: string;
+  aiProvider: 'platform' | 'school';
+  hasSchoolApiKey: boolean;
   aiMarkingEnabled: boolean;
-  aiProvider?: 'platform' | 'school';
-  hasSchoolApiKey?: boolean;
 }
 
-const blank: School = { name: '', shortName: '', address: '', contactEmail: '', timezone: 'Australia/Brisbane', academicYear: new Date().getFullYear(), term: 1, walletPrefix: 'DSW', aiMarkingEnabled: false };
+const blank: School = { name: '', shortName: '', address: '', contactEmail: '', timezone: 'Australia/Brisbane', academicYear: new Date().getFullYear(), term: 1, walletPrefix: 'DSW', aiMarkingEnabled: false, aiProvider: 'platform', hasSchoolApiKey: false, };
 const TIMEZONES = ['Australia/Brisbane', 'Australia/Sydney', 'Australia/Melbourne', 'Australia/Hobart', 'Australia/Adelaide', 'Australia/Darwin', 'Australia/Perth', 'Pacific/Auckland'];
 
 export default function AdminSchool(_: Props) {
@@ -40,11 +40,17 @@ export default function AdminSchool(_: Props) {
   const [form, setForm] = useState<School>(blank);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
+  const [aiProvider, setAiProvider] = useState<'platform' | 'school'>('platform');
+  const [schoolApiKey, setSchoolApiKey] = useState('');
+  const [clearSchoolApiKey, setClearSchoolApiKey] = useState(false);
+  const [aiSettingsBusy, setAiSettingsBusy] = useState(false);
+  const [aiSettingsMessage, setAiSettingsMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (loaded.ready) {
       setForm(loaded.data.school ?? blank);
       setSaved(loaded.data.school);
+      setAiProvider(loaded.data.school?.aiProvider ?? 'platform');
       setStaff({ staffCode: loaded.data.staffCode, staffCodeEnabled: loaded.data.staffCodeEnabled });
     }
   }, [loaded.ready, loaded.data]);
@@ -71,6 +77,43 @@ export default function AdminSchool(_: Props) {
       setAiMessage(err instanceof ApiRequestError ? err.message : 'That didn’t work');
     }
   };
+
+  const saveAiSettings = async () => {
+  setAiSettingsBusy(true);
+  setAiSettingsMessage(null);
+
+  try {
+    const result = await apiSend<{
+      ok: boolean;
+      aiProvider: 'platform' | 'school';
+      hasSchoolApiKey: boolean;
+    }>('PUT', '/admin/school/ai', {
+      aiProvider,
+      ...(schoolApiKey.trim() ? { anthropicApiKey: schoolApiKey.trim() } : {}),
+      ...(clearSchoolApiKey ? { clearSchoolApiKey: true } : {}),
+    });
+
+    setAiProvider(result.aiProvider);
+    setSchoolApiKey('');
+    setClearSchoolApiKey(false);
+
+    if (saved) {
+      setSaved({ ...saved, aiProvider: result.aiProvider, hasSchoolApiKey: result.hasSchoolApiKey });
+    }
+
+    setForm((current) => ({
+      ...current,
+      aiProvider: result.aiProvider,
+      hasSchoolApiKey: result.hasSchoolApiKey,
+    }));
+
+    setAiSettingsMessage('AI provider settings saved.');
+  } catch (err) {
+    setAiSettingsMessage(err instanceof ApiRequestError ? err.message : 'Could not save AI settings');
+  } finally {
+    setAiSettingsBusy(false);
+  }
+};
 
   if (!loaded.ready) return <PageStatus error={loaded.error} onRetry={loaded.reload} />;
   const set = (key: keyof School) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value });
@@ -161,19 +204,79 @@ export default function AdminSchool(_: Props) {
           Teachers can ask the AI to draft new questions (a second AI checks each one), suggest marks for written answers and draft feedback.
           Everything the AI makes waits for a teacher: questions must be approved and marks are only saved when a teacher saves them.
         </p>
+        <div className="mb-5 space-y-4">
+          <Field label="AI API provider" hint="Choose who pays for Anthropic API usage.">
+            <Select
+              value={aiProvider}
+              onChange={(e) => setAiProvider(e.target.value as 'platform' | 'school')}
+            >
+              <option value="platform">Platform-managed (Kanavoogle pays)</option>
+              <option value="school">School-managed (school pays)</option>
+            </Select>
+          </Field>
+
+          {aiProvider === 'school' && (
+            <div className="space-y-3">
+              <Field
+                label="School Anthropic API key"
+                hint={saved?.hasSchoolApiKey
+                  ? 'A key is saved. Enter a new key only if you want to replace it.'
+                  : 'No school key is saved. Add an Anthropic API key to enable school-managed AI.'}
+              >
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  value={schoolApiKey}
+                  onChange={(e) => {
+                    setSchoolApiKey(e.target.value);
+                    setClearSchoolApiKey(false);
+                  }}
+                  placeholder={saved?.hasSchoolApiKey ? 'Enter a new key to replace it' : 'sk-ant-...'}
+                />
+              </Field>
+
+              {saved?.hasSchoolApiKey && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-red-600"
+                  onClick={() => {
+                    setClearSchoolApiKey(true);
+                    setSchoolApiKey('');
+                  }}
+                >
+                  Clear saved school key
+                </Button>
+              )}
+
+              {clearSchoolApiKey && (
+                <Alert tone="amber">The saved school key will be cleared when you save.</Alert>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" accent="blue" busy={aiSettingsBusy} onClick={saveAiSettings}>
+              Save AI provider settings
+            </Button>
+            {aiSettingsMessage && <span className="text-sm text-gray-500">{aiSettingsMessage}</span>}
+          </div>
+        </div>
+        {loaded.data.ai.mode === 'off' && (
+          <div className="mb-4">
+            <Alert tone="amber">
+              No Anthropic API key is set up yet. Choose School-managed above and add your school&apos;s key, or ask Kanavoogle to add the shared one.
+              Keys are stored encrypted on the server and never sent to browsers.
+            </Alert>
+          </div>
+        )}
         {loaded.data.ai.mode === 'offline' && (
           <div className="mb-4">
             <Alert tone="amber">
               This server is running a scripted stand-in so the AI screens can be shown without an API key. Its questions and suggestions are not from a real AI model.
+              Add an Anthropic API key above (or ask Kanavoogle to) for the real thing.
             </Alert>
           </div>
-        )}
-        {saved && (
-          <SchoolAiKey
-            initial={{ aiProvider: saved.aiProvider ?? 'platform', hasSchoolApiKey: Boolean(saved.hasSchoolApiKey) }}
-            keySource={loaded.data.ai.keySource ?? null}
-            onChanged={loaded.reload}
-          />
         )}
         <label className="flex items-start gap-3 rounded-xl border border-[#E8EAF0] px-4 py-3">
           <input
@@ -195,69 +298,5 @@ export default function AdminSchool(_: Props) {
         {aiMessage && <p className="text-xs text-gray-500 font-body mt-2" aria-live="polite">{aiMessage}</p>}
       </Card>
     </div>
-  );
-}
-
-/** Whose Anthropic API key the school's AI uses: Kanavoogle's shared key, or the school's own. The key is never shown again once saved. */
-function SchoolAiKey({ initial, keySource, onChanged }: { initial: { aiProvider: 'platform' | 'school'; hasSchoolApiKey: boolean }; keySource: AiStatus['keySource']; onChanged: () => void }) {
-  const [provider, setProvider] = useState(initial.aiProvider);
-  const [key, setKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: 'green' | 'red'; text: string } | null>(null);
-
-  const send = async (body: Record<string, unknown>, done: string) => {
-    setBusy(true);
-    setMessage(null);
-    try {
-      await apiSend('PUT', '/admin/school/ai', body);
-      setKey('');
-      setMessage({ tone: 'green', text: done });
-      onChanged();
-    } catch (err) {
-      setMessage({ tone: 'red', text: err instanceof ApiRequestError ? err.message : 'That didn’t work' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = () =>
-    send(
-      { aiProvider: provider, ...(key.trim() && { anthropicApiKey: key.trim() }) },
-      provider === 'school' ? 'Saved. The AI now uses your school’s own key.' : 'Saved. The AI now uses Kanavoogle’s key.',
-    );
-  const remove = () => {
-    if (!window.confirm('Remove your school’s key? The AI will use Kanavoogle’s key instead.')) return;
-    setProvider('platform');
-    send({ aiProvider: 'platform', clearSchoolApiKey: true }, 'Your school’s key was removed. The AI now uses Kanavoogle’s key.');
-  };
-
-  return (
-    <fieldset className="mb-4 rounded-xl border border-[#E8EAF0] px-4 py-3">
-      <legend className="px-1 text-sm font-semibold text-gray-900 font-body">Whose Anthropic API key to use</legend>
-      <div className="space-y-2 font-body text-sm">
-        <label className="flex items-start gap-2">
-          <input type="radio" name="ai-provider" className="mt-1 accent-violet-600" checked={provider === 'platform'} onChange={() => setProvider('platform')} />
-          <span>
-            Kanavoogle&apos;s key <span className="text-gray-500">(shared by schools on this system{keySource === 'kanavoogle' || keySource === 'server' ? ', in use now' : ''})</span>
-          </span>
-        </label>
-        <label className="flex items-start gap-2">
-          <input type="radio" name="ai-provider" className="mt-1 accent-violet-600" checked={provider === 'school'} onChange={() => setProvider('school')} />
-          <span>
-            Our school&apos;s own key <span className="text-gray-500">(billed to your school&apos;s Anthropic account{initial.hasSchoolApiKey ? '; a key is saved' : ''})</span>
-          </span>
-        </label>
-      </div>
-      {provider === 'school' && (
-        <Field label={initial.hasSchoolApiKey ? 'Replace the saved key (optional)' : 'Your school’s Anthropic API key'} hint="From console.anthropic.com → API keys. It is stored encrypted and never shown again." className="mt-3">
-          <Input type="password" autoComplete="off" spellCheck={false} placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} />
-        </Field>
-      )}
-      <div className="flex flex-wrap gap-2 mt-3">
-        <Button accent="purple" busy={busy} disabled={provider === 'school' && !initial.hasSchoolApiKey && !key.trim()} onClick={save}>Save</Button>
-        {initial.hasSchoolApiKey && <Button variant="ghost" className="text-red-600" onClick={remove}>Remove our key</Button>}
-      </div>
-      {message && <div className="mt-3" aria-live="polite"><Alert tone={message.tone}>{message.text}</Alert></div>}
-    </fieldset>
   );
 }

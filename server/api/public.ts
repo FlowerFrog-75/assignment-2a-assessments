@@ -39,7 +39,9 @@ healthRoutes.get("/health", async (_req, res) => {
   const fabric = await getChainInfo()
     .then((info) => ({ ok: true, blocks: info.height }))
     .catch((error) => ({ ok: false, message: describeLedgerError(error) }));
-  res.status(mongo.ok ? 200 : 503).json({ status: mongo.ok && fabric.ok ? "ok" : mongo.ok ? "degraded" : "error", mongo, fabric, ai: { mode: await aiMode() } });
+  // The AI key lives in the database, so without it the AI mode can't be known; health must still answer.
+  const ai = { mode: mongo.ok ? await aiMode().catch(() => "unknown") : "unknown" };
+  res.status(mongo.ok ? 200 : 503).json({ status: mongo.ok && fabric.ok ? "ok" : mongo.ok ? "degraded" : "error", mongo, fabric, ai });
 });
 
 /**

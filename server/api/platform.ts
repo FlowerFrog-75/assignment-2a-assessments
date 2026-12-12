@@ -40,9 +40,12 @@ function audit(req: Request, me: UserDocument, action: string, label: string) {
 }
 
 async function platformAiInfo() {
+  const hasStoredPlatformApiKey = Boolean(await PlatformSettingsModel.exists({ key: "global", anthropicApiKey: { $type: "string" } }));
+  const hasEnvironmentApiKey = Boolean(process.env.ANTHROPIC_API_KEY);
   return {
-    hasStoredPlatformApiKey: Boolean(await PlatformSettingsModel.exists({ key: "global", anthropicApiKey: { $type: "string" } })),
-    hasEnvironmentApiKey: Boolean(process.env.ANTHROPIC_API_KEY),
+    hasPlatformApiKey: hasStoredPlatformApiKey || hasEnvironmentApiKey,
+    hasStoredPlatformApiKey,
+    hasEnvironmentApiKey,
     ai: await aiStatus(),
   };
 }
@@ -254,10 +257,25 @@ platformRoutes.get("/status", ...kanavoogle, async (_req, res) => {
   }
 
   const ai = await aiStatus();
+
   checks.push(
     ai.mode === "claude"
-      ? { key: "ai", label: "AI assistant", ok: true, detail: `${ai.label}, ${ai.keySource === "kanavoogle" ? "Kanavoogle's key" : "the server's key"}` }
-      : { key: "ai", label: "AI assistant (optional)", ok: true, detail: ai.mode === "offline" ? "Offline demo (not real AI)" : "Not set up", action: "To turn it on, add Kanavoogle's Anthropic API key below." },
+      ? {
+          key: "ai",
+          label: "AI assistant",
+          ok: true,
+          detail: ai.label,
+        }
+      : {
+          key: "ai",
+          label: "AI assistant (optional)",
+          ok: true,
+          detail:
+            ai.mode === "offline"
+              ? "Offline demo (not real AI)"
+              : "Not configured for the selected provider",
+          action: "To configure AI, open Kanavoogle → System status → Platform AI configuration, or ask the school administrator to configure their own key.",
+        },
   );
 
   if (sampleModeEnabled() && process.env.NODE_ENV === "production") {
