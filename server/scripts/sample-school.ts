@@ -84,9 +84,9 @@ const FEEDBACK = [
 async function main() {
   await connectToDatabase();
   if (await withTenant(platformTenant(), () => SchoolRegistryModel.exists({ slug: "riverside" }))) {
-    console.error("\nThe sample school (riverside) already exists on this server.");
-    console.error("To start fresh on a test machine, see docs/DEMO.md (\"Reset\").\n");
-    process.exitCode = 1;
+    console.log("\nThe sample school is already on this server. Sign in with:");
+    console.log("  student@sample.school, teacher@sample.school or admin@sample.school   (password: password123)");
+    console.log("To build it again from scratch on a test machine, see docs/DEMO.md (\"Reset\").\n");
     return;
   }
   if (process.env.NODE_ENV === "production" && !values["i-understand"]) {
@@ -242,9 +242,9 @@ async function main() {
         ledgerNote = `${committed} coin transactions written to the blockchain`;
         break;
       }
-      ledgerNote = `${committed} coin transactions on the blockchain, ${report.failed.length} still waiting (run pnpm ledger:sync, or the app retries automatically): ${report.failed[0].error.slice(0, 120)}`;
+      ledgerNote = `${committed} coin transactions on the blockchain, ${report.failed.length} still waiting (the app retries every 5 minutes): ${report.failed[0].error.slice(0, 120)}`;
     } catch (error) {
-      ledgerNote = `Blockchain not reachable (${describeLedgerError(error)}). Start it with pnpm fabric:up; the app writes the coins when it can.`;
+      ledgerNote = `Blockchain not reachable (${describeLedgerError(error)}). The app writes the coins once it's running (on a server: sudo dsw restart; locally: pnpm fabric:up).`;
     }
     if (attempt < 6) await new Promise((resolve) => setTimeout(resolve, 10_000));
   }
