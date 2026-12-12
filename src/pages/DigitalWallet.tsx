@@ -68,22 +68,18 @@ export default function DigitalWallet({ setPage }: Props) {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-            <span className="text-xs font-mono font-600 text-orange-600 uppercase tracking-widest">Student Interface</span>
+            <span className="text-xs font-mono font-600 text-orange-600 uppercase tracking-widest">Student</span>
             <DataSourceBadge source={wallet.source} reason={wallet.offlineReason} />
           </div>
           <h1 className="font-display font-700 text-2xl text-gray-900">Digital Skills Wallet</h1>
           <p className="text-sm text-gray-500 font-body mt-0.5">{student.name} · {student.grade} · ID: {student.walletId}</p>
         </div>
         <div className="flex gap-3">
-          <button onClick={() => setPage('privacy')} className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#E8EAF0] bg-white text-sm font-medium font-body text-gray-600 hover:border-orange-200 hover:text-orange-700 transition-all">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-            Share Wallet
-          </button>
           <button
             onClick={() => setPage('privacy')}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold font-body transition-all shadow-sm shadow-orange-200"
           >
-            🔗 Create verification link
+            🔗 Share my skills
           </button>
         </div>
       </div>

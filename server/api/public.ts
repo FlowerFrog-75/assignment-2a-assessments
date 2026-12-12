@@ -39,7 +39,7 @@ healthRoutes.get("/health", async (_req, res) => {
   const fabric = await getChainInfo()
     .then((info) => ({ ok: true, blocks: info.height }))
     .catch((error) => ({ ok: false, message: describeLedgerError(error) }));
-  res.status(mongo.ok ? 200 : 503).json({ status: mongo.ok && fabric.ok ? "ok" : mongo.ok ? "degraded" : "error", mongo, fabric, ai: { mode: aiMode() } });
+  res.status(mongo.ok ? 200 : 503).json({ status: mongo.ok && fabric.ok ? "ok" : mongo.ok ? "degraded" : "error", mongo, fabric, ai: { mode: await aiMode() } });
 });
 
 /**

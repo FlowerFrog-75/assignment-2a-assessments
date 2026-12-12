@@ -39,79 +39,36 @@ function audit(req: Request, me: UserDocument, action: string, label: string) {
   return appendAuditLog({ actor: me._id, actorRole: "kanavoogle", action, ip: req.ip, userAgent: req.get("user-agent"), status: "success", details: { label } });
 }
 
-/** GET /platform/ai: shared AI provider configuration. */
-platformRoutes.get("/ai", ...kanavoogle, async (_req, res) => {
-  const settings = await PlatformSettingsModel.findOne({ key: "global" })
-    .select("+anthropicApiKey");
-
-  const hasStoredPlatformApiKey = Boolean(settings?.anthropicApiKey);
-  const hasEnvironmentApiKey = Boolean(process.env.ANTHROPIC_API_KEY);
-
-  res.json({
-    hasPlatformApiKey: hasStoredPlatformApiKey || hasEnvironmentApiKey,
-    hasStoredPlatformApiKey,
-    hasEnvironmentApiKey,
+async function platformAiInfo() {
+  return {
+    hasStoredPlatformApiKey: Boolean(await PlatformSettingsModel.exists({ key: "global", anthropicApiKey: { $type: "string" } })),
+    hasEnvironmentApiKey: Boolean(process.env.ANTHROPIC_API_KEY),
     ai: await aiStatus(),
-  });
+  };
+}
+
+/** GET /platform/ai: whether Kanavoogle's shared Anthropic key is set (never the key itself). */
+platformRoutes.get("/ai", ...kanavoogle, async (_req, res) => {
+  res.json(await platformAiInfo());
 });
 
-/** PUT /platform/ai { anthropicApiKey?, clearPlatformApiKey? } */
+/** PUT /platform/ai { anthropicApiKey?, clearPlatformApiKey? }: the key schools use unless they add their own. */
 platformRoutes.put("/ai", ...kanavoogle, async (req, res) => {
   const me = currentUser(req);
   const body = req.body ?? {};
+  if (body.anthropicApiKey !== undefined && typeof body.anthropicApiKey !== "string") throw new ApiError(400, "invalid_field", "The API key must be text");
+  const apiKey = typeof body.anthropicApiKey === "string" ? body.anthropicApiKey.trim() : "";
+  const clear = body.clearPlatformApiKey === true;
+  if (!apiKey && !clear) throw new ApiError(400, "missing_key", "Enter the Anthropic API key");
+  if (apiKey.length > 500) throw new ApiError(400, "invalid_field", "That API key is too long");
+  if (apiKey && !/^\S+$/.test(apiKey)) throw new ApiError(400, "invalid_field", "An API key has no spaces in it");
+  if (apiKey && clear) throw new ApiError(400, "invalid_field", "Either enter a new key or remove the old one, not both");
 
-  if (
-    body.anthropicApiKey !== undefined &&
-    typeof body.anthropicApiKey !== "string"
-  ) {
-    throw new ApiError(400, "invalid_field", "Anthropic API key must be text");
-  }
-
-  if (
-    body.clearPlatformApiKey !== undefined &&
-    typeof body.clearPlatformApiKey !== "boolean"
-  ) {
-    throw new ApiError(400, "invalid_field", "clearPlatformApiKey must be true or false");
-  }
-
-  const apiKey = body.anthropicApiKey?.trim() ?? "";
-
-  if (apiKey.length > 500) {
-    throw new ApiError(400, "invalid_field", "Anthropic API key is too long");
-  }
-
-  if (apiKey && body.clearPlatformApiKey === true) {
-    throw new ApiError(400, "invalid_field", "Cannot set and clear the API key at the same time");
-  }
-
-  const settings =
-    (await PlatformSettingsModel.findOne({ key: "global" }).select("+anthropicApiKey")) ??
-    new PlatformSettingsModel({ key: "global" });
-
-  if (apiKey) {
-    settings.anthropicApiKey = encryptSecret(apiKey);
-  } else if (body.clearPlatformApiKey === true) {
-    settings.anthropicApiKey = undefined;
-  }
-
+  const settings = (await PlatformSettingsModel.findOne({ key: "global" })) ?? new PlatformSettingsModel({ key: "global" });
+  settings.anthropicApiKey = apiKey ? encryptSecret(apiKey) : undefined;
   await settings.save();
-
-  await audit(
-    req,
-    me,
-    "platform.ai.update",
-    apiKey
-      ? "Platform Anthropic API key updated"
-      : body.clearPlatformApiKey
-        ? "Platform Anthropic API key cleared"
-        : "Platform AI settings checked",
-  );
-
-  res.json({
-    ok: true,
-    hasStoredPlatformApiKey: Boolean(settings.anthropicApiKey),
-    hasEnvironmentApiKey: Boolean(process.env.ANTHROPIC_API_KEY),
-  });
+  await audit(req, me, "platform.ai_key", apiKey ? "Kanavoogle's Anthropic API key saved" : "Kanavoogle's Anthropic API key removed");
+  res.json(await platformAiInfo());
 });
 
 async function schoolFor(slug: string) {
@@ -299,8 +256,8 @@ platformRoutes.get("/status", ...kanavoogle, async (_req, res) => {
   const ai = await aiStatus();
   checks.push(
     ai.mode === "claude"
-      ? { key: "ai", label: "AI assistant", ok: true, detail: ai.label }
-      : { key: "ai", label: "AI assistant (optional)", ok: true, detail: ai.mode === "offline" ? "Offline demo (not real AI)" : "Not set up", action: "To turn it on, on the server: sudo dsw set-ai-key" },
+      ? { key: "ai", label: "AI assistant", ok: true, detail: `${ai.label}, ${ai.keySource === "kanavoogle" ? "Kanavoogle's key" : "the server's key"}` }
+      : { key: "ai", label: "AI assistant (optional)", ok: true, detail: ai.mode === "offline" ? "Offline demo (not real AI)" : "Not set up", action: "To turn it on, add Kanavoogle's Anthropic API key below." },
   );
 
   if (sampleModeEnabled() && process.env.NODE_ENV === "production") {

@@ -3,15 +3,15 @@
 // have history. Sample accounts need SAMPLE_SCHOOL=on.
 import "./load-env";
 import type { AddressInfo } from "node:net";
-import { createHmac, randomInt } from "node:crypto";
 import { parseArgs } from "node:util";
+import { Types } from "mongoose";
 
 process.env.LEDGER_SYNC = "off"; // we sync once at the end, after dating the history
 process.env.SAMPLE_SCHOOL = "on"; // sample accounts skip 2FA
 
 const { default: express } = await import("express");
 const { connectToDatabase, disconnectFromDatabase } = await import("../db/connect");
-const { AssessmentAttemptModel, SchoolRegistryModel, UserModel } = await import("../db/models");
+const { AchievementModel, AssessmentAttemptModel, SchoolRegistryModel, UserModel, WalletEventModel } = await import("../db/models");
 const { platformTenant, withTenant } = await import("../db/tenant");
 const { createSchool } = await import("../platform/accounts");
 const { apiErrorHandler, apiRouter } = await import("../api/router");
@@ -166,6 +166,8 @@ async function main() {
     const live = tpl.weeksAgo === null;
     for (const s of students) {
       if (live && s.first === "Mia") continue; // you sit this one live
+      // Mia missed "Working Together", so her wallet shows two skills as "Not assessed yet" until she sits the check-in.
+      if (tpl.title === "Working Together" && s.first === "Mia") continue;
       const ability = Math.min(0.97, Math.max(0.15, s.base + s.growth * t));
       const { attemptId } = await s.session.call("POST", `/me/assessments/${templateId}/start`);
       const paper = await s.session.call("GET", `/me/attempts/${attemptId}`);
@@ -199,6 +201,10 @@ async function main() {
         { $set: { startedAt: started, endsAt: new Date(started.getTime() + 30 * 60_000), lastSavedAt: submitted, submittedAt: submitted, markedAt: new Date(released.getTime() - 3_600_000), releasedAt: released } },
       );
     }
+    // The coins and badges these results earned are dated with them, so the wallet's monthly chart has history.
+    // (Straight to the collection: Mongoose won't let createdAt be changed.)
+    await WalletEventModel.collection.updateMany({ sourceAttempt: { $in: ready.map((id: string) => new Types.ObjectId(id)) } }, { $set: { createdAt: released } });
+    await AchievementModel.collection.updateMany({ evidence: { $in: ready.map((id: string) => new Types.ObjectId(id)) } }, { $set: { awardedAt: released } });
     });
     step(`"${tpl.title}": sat, marked and released ${tpl.weeksAgo} week${tpl.weeksAgo === 1 ? "" : "s"} ago`);
   }

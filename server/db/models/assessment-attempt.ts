@@ -3,9 +3,8 @@ import {
   MAX_COMPLEXITY,
   MIN_COMPLEXITY,
   SKILL_KEYS,
-  type SkillKey,
 } from "../constants";
-import { Schema, Types, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
+import { Schema, type HydratedDocumentFromSchema, type InferSchemaType } from "../mongoose";
 import { scopedModel } from "../tenant";
 
 /** A question as served in this attempt, fixed when the attempt starts. */
@@ -55,14 +54,6 @@ const resultSchema = new Schema(
   { _id: false },
 );
 
-export type SkillSummaryRow = {
-  skill: SkillKey;
-  score: number;
-  maxScore: number;
-  percent: number;
-  assessments: number;
-};
-
 /** Students see `result` only after it is released. */
 const assessmentAttemptSchema = new Schema(
   {
@@ -100,44 +91,3 @@ export type AssessmentAttempt = InferSchemaType<typeof assessmentAttemptSchema>;
 export type AssessmentAttemptDocument = HydratedDocumentFromSchema<typeof assessmentAttemptSchema>;
 export const AssessmentAttemptModel = scopedModel("AssessmentAttempt", assessmentAttemptSchema, "school");
 
-type IdLike = Types.ObjectId | string;
-
-/**
- * Per-skill totals across released attempts. Filter by student for a skills
- * profile, by classGroup for class averages, or by template.
- */
-export function skillSummary(filter: { student?: IdLike; classGroup?: IdLike; template?: IdLike }) {
-  const match: Record<string, unknown> = { status: "released" };
-  for (const [key, value] of Object.entries(filter)) {
-    if (value !== undefined) match[key] = new Types.ObjectId(String(value));
-  }
-  return AssessmentAttemptModel.aggregate<SkillSummaryRow>([
-    { $match: match },
-    { $unwind: "$result.skillScores" },
-    {
-      $group: {
-        _id: "$result.skillScores.skill",
-        score: { $sum: "$result.skillScores.score" },
-        maxScore: { $sum: "$result.skillScores.maxScore" },
-        assessments: { $sum: 1 },
-      },
-    },
-    {
-      $project: {
-        _id: 0,
-        skill: "$_id",
-        score: 1,
-        maxScore: 1,
-        assessments: 1,
-        percent: {
-          $cond: [
-            { $gt: ["$maxScore", 0] },
-            { $round: [{ $multiply: [{ $divide: ["$score", "$maxScore"] }, 100] }, 0] },
-            0,
-          ],
-        },
-      },
-    },
-    { $sort: { skill: 1 } },
-  ]);
-}

@@ -40,7 +40,7 @@ Open three browser sessions (cookies are shared per profile) and use the **Try t
 
 **Student (5 min)**
 
-1. **Dashboard**: her strongest skill and what to work on, against the four levels.
+1. **Dashboard**: her strongest skill and what to work on, against the four levels. She missed one assessment, so Collaboration and Adaptability show *Not assessed yet*, not a low score.
 2. **My Assessments → Term Check-in → Start**: answer a few questions, flag one, point out the autosave and timer, then **Submit**.
 3. **Results**: pick an earlier result. Skills against the class, each question, teacher feedback.
 4. **Skills Wallet**: each question earns 10 coins per complexity level (a level 5 question is worth 50), totalled per skill and recorded on the ledger. The result page shows the coins for each answer.
@@ -55,13 +55,13 @@ Open three browser sessions (cookies are shared per profile) and use the **Try t
 10. **Marking & Release → Mia's paper**: **✦ Suggest marks**, change one mark, **✦ Draft feedback**, edit it, then **Save and release**. The AI never sees her name.
 11. Optional: on a template with missing questions, **✦ Draft the missing questions**.
 
-12. Refresh Mia's window: the new result and coins are there.
+12. Refresh Mia's window: the new result and coins are there, and Collaboration and Adaptability now have their first result.
 
 **Admin (5 min)**
 
 13. **Overview**: marking waiting, unsynced coins, audit log check.
 14. **Users** and **Classes**: create accounts, import a list, or share sign-up codes.
-15. **School Settings → AI assistant**: the switch that allows AI marking help.
+15. **School Settings → AI assistant**: whose Anthropic key to use (Kanavoogle's or the school's own), and the switch that allows AI marking help.
 16. **Skill Coins**: Mia's new coins with their block numbers. Revoking adds an entry; the original stays.
 17. **Blockchain Check**: Mia's coins on the blockchain match the school's records, and each result is unchanged since its coins were recorded. **Check every student** does the whole school.
 18. **Audit Log**: the refused view of Noah, and every AI request.

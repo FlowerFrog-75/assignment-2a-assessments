@@ -111,6 +111,8 @@ adminRoutes.get("/admin/overview", ...admin, async (_req, res) => {
 
 adminRoutes.get("/admin/school", ...admin, async (_req, res) => {
   const school = await currentSchool();
+  // The key itself is never loaded here, only whether there is one.
+  const hasSchoolApiKey = Boolean(await SchoolModel.exists({ anthropicApiKey: { $type: "string" } }));
   res.json({
     school: school
       ? {
@@ -124,7 +126,7 @@ adminRoutes.get("/admin/school", ...admin, async (_req, res) => {
           walletPrefix: school.walletPrefix ?? "DSW",
           aiMarkingEnabled: Boolean(school.aiMarkingEnabled),
           aiProvider: school.aiProvider ?? "platform",
-          hasSchoolApiKey: Boolean(school.anthropicApiKey),
+          hasSchoolApiKey,
         }
       : null,
     ...(await staffCodeInfo()),
@@ -162,52 +164,33 @@ adminRoutes.put("/admin/school", ...admin, async (req, res) => {
   res.json({ ok: true });
 });
 
+/** PUT /api/admin/school/ai { aiProvider: "platform" | "school", anthropicApiKey?, clearSchoolApiKey? }. The key is never sent back. */
 adminRoutes.put("/admin/school/ai", ...admin, async (req, res) => {
+  const me = currentUser(req);
   const body = req.body ?? {};
   const aiProvider = body.aiProvider;
+  if (aiProvider !== "platform" && aiProvider !== "school") throw new ApiError(400, "invalid_field", "Choose whose AI key to use");
+  if (body.anthropicApiKey !== undefined && typeof body.anthropicApiKey !== "string") throw new ApiError(400, "invalid_field", "The API key must be text");
+  const apiKey = typeof body.anthropicApiKey === "string" ? body.anthropicApiKey.trim() : "";
+  const clear = body.clearSchoolApiKey === true;
+  if (apiKey.length > 500) throw new ApiError(400, "invalid_field", "That API key is too long");
+  if (apiKey && !/^\S+$/.test(apiKey)) throw new ApiError(400, "invalid_field", "An API key has no spaces in it");
+  if (apiKey && clear) throw new ApiError(400, "invalid_field", "Either enter a new key or remove the old one, not both");
 
-  if (aiProvider !== "platform" && aiProvider !== "school") {
-    throw new ApiError(400, "invalid_field", "AI provider must be platform or school");
-  }
-
-  if (
-    body.anthropicApiKey !== undefined &&
-    typeof body.anthropicApiKey !== "string"
-  ) {
-    throw new ApiError(400, "invalid_field", "Anthropic API key must be text");
-  }
-
-  if (body.clearSchoolApiKey !== undefined && typeof body.clearSchoolApiKey !== "boolean") {
-    throw new ApiError(400, "invalid_field", "clearSchoolApiKey must be true or false");
-  }
-
-  const apiKey = body.anthropicApiKey?.trim() ?? "";
-
-  if (apiKey.length > 500) {
-    throw new ApiError(400, "invalid_field", "Anthropic API key is too long");
-  }
-
-  if (apiKey && body.clearSchoolApiKey === true) {
-    throw new ApiError(400, "invalid_field", "Cannot set and clear the API key at the same time");
-  }
-
-  const school = (await SchoolModel.findOne().select("+anthropicApiKey")) ?? new SchoolModel();
-
+  const school = await SchoolModel.findOne().select("+anthropicApiKey");
+  if (!school) throw new ApiError(404, "school_not_found", "Save the school settings first");
+  if (apiKey) school.anthropicApiKey = encryptSecret(apiKey);
+  else if (clear) school.anthropicApiKey = undefined;
+  if (aiProvider === "school" && !school.anthropicApiKey) throw new ApiError(400, "missing_key", "Enter the school's Anthropic API key, or choose Kanavoogle's");
   school.aiProvider = aiProvider;
-
-  if (apiKey) {
-    school.anthropicApiKey = encryptSecret(apiKey);
-  } else if (body.clearSchoolApiKey === true) {
-    school.anthropicApiKey = undefined;
-  }
-
   await school.save();
-
-  res.json({
-    ok: true,
-    aiProvider: school.aiProvider,
-    hasSchoolApiKey: Boolean(school.anthropicApiKey),
-  });
+  await audit(
+    req,
+    me,
+    "school.ai_key",
+    apiKey ? "School's own Anthropic API key saved" : clear ? "School's own Anthropic API key removed" : aiProvider === "school" ? "AI set to use the school's own key" : "AI set to use Kanavoogle's key",
+  );
+  res.json({ ok: true, aiProvider: school.aiProvider, hasSchoolApiKey: Boolean(school.anthropicApiKey), ai: await aiStatus() });
 });
 
 /** GET /api/admin/users?role=&status=&q= */
@@ -382,7 +365,7 @@ async function classFields(body: Record<string, unknown>) {
   ]);
   if (teachers !== new Set(teacherIds.map(String)).size) throw new ApiError(400, "invalid_teacher", "Every teacher must be a staff account");
   if (students !== new Set(studentIds.map(String)).size) throw new ApiError(400, "invalid_student", "Every student must be a student account");
-  const school = await SchoolModel.findOne().select("+anthropicApiKey");
+  const school = await currentSchool();
   return {
     name: text(body.name, "Class name", { required: true, max: 120 })!,
     subject: text(body.subject, "Subject", { required: true, max: 80 })!,

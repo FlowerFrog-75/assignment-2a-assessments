@@ -62,7 +62,7 @@ export default function StudentDashboard({ setPage }: Props) {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-            <span className="text-xs font-mono font-600 text-orange-600 uppercase tracking-widest">Student Interface</span>
+            <span className="text-xs font-mono font-600 text-orange-600 uppercase tracking-widest">Student</span>
             <DataSourceBadge source={dashboard.source} reason={dashboard.offlineReason} />
           </div>
           <h1 className="font-display font-700 text-2xl text-gray-900">

@@ -42,7 +42,7 @@ The three groups the system serves (students, schools, local businesses) each us
 | Kanavoogle | Fabric X.509 certificate, ECDSA P-256 (`KanavoogleMSP`) | Co-signs every coin transaction, so no school can write alone |
 | Local businesses | None needed | They verify: the student's signature, then the coins and result fingerprints on the blockchain |
 
-The ledger holds wallet IDs and result fingerprints, never names. See [fabric/README.md](fabric/README.md).
+The ledger holds wallet IDs and result fingerprints, never names. [docs/SECURITY.md](docs/SECURITY.md) covers the user groups, the privacy techniques we evaluated and why we chose these; [fabric/README.md](fabric/README.md) covers the network.
 
 ## Run it locally
 
@@ -77,7 +77,7 @@ Sample accounts skip 2FA and only work in sample mode (on in development; on a s
 - **Generate questions** (Question Bank, or a template's missing rows). One agent writes each question from the school's approved questions. A second agent checks it, and a failed question gets one rewrite. New questions wait in **Needs review** until a teacher approves them.
 - **Suggest marks and draft feedback** for written answers, once a school's admin turns it on in School Settings. Answers are sent without names, and nothing is saved until the teacher saves it.
 
-Set the Anthropic API key with `sudo dsw set-ai-key` (or `ANTHROPIC_API_KEY` locally). Without a key the AI buttons are disabled, except in sample mode, where an offline demo runs the same steps and is labelled *Offline demo · not real AI*.
+Kanavoogle sets the Anthropic API key on the **System Status** page, and any school can use its own key instead (**School Settings → AI assistant**). Keys are stored encrypted and never shown again. `sudo dsw set-ai-key` (or `ANTHROPIC_API_KEY` locally) sets a fallback key on the server. Without a key the AI buttons are disabled, except in sample mode, where an offline demo runs the same steps and is labelled *Offline demo · not real AI*.
 
 ## Scripts
 

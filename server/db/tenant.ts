@@ -37,11 +37,6 @@ export function withTenant<T>(tenant: Tenant, fn: () => T): T {
   return storage.run(tenant, fn);
 }
 
-/** Sets the tenant for the rest of the current request (used by Express middleware). */
-export function enterTenant(tenant: Tenant): void {
-  storage.enterWith(tenant);
-}
-
 export function tenantContext(): Tenant | undefined {
   return storage.getStore();
 }
