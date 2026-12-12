@@ -297,10 +297,25 @@ platformRoutes.get("/status", ...kanavoogle, async (_req, res) => {
   }
 
   const ai = await aiStatus();
+
   checks.push(
     ai.mode === "claude"
-      ? { key: "ai", label: "AI assistant", ok: true, detail: ai.label }
-      : { key: "ai", label: "AI assistant (optional)", ok: true, detail: ai.mode === "offline" ? "Offline demo (not real AI)" : "Not set up", action: "To turn it on, on the server: sudo dsw set-ai-key" },
+      ? {
+          key: "ai",
+          label: "AI assistant",
+          ok: true,
+          detail: ai.label,
+        }
+      : {
+          key: "ai",
+          label: "AI assistant (optional)",
+          ok: true,
+          detail:
+            ai.mode === "offline"
+              ? "Offline demo (not real AI)"
+              : "Not configured for the selected provider",
+          action: "To configure AI, open Kanavoogle → System status → Platform AI configuration, or ask the school administrator to configure their own key.",
+        },
   );
 
   if (sampleModeEnabled() && process.env.NODE_ENV === "production") {

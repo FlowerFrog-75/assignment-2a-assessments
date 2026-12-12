@@ -1,11 +1,23 @@
+import { useState } from 'react';
 import type { Page } from '../types';
-import { useApiData } from '../lib/api';
-import { Button, Card, PageHeader, PageStatus } from '../components/ui';
+import { apiSend, ApiRequestError, useApiData } from '../lib/api';
+import { Alert, Button, Card, Field, Input, PageHeader, PageStatus } from '../components/ui';
 
 interface Props { setPage: (p: Page) => void; }
 
 interface Check { key: string; label: string; ok: boolean; detail: string; action?: string }
 interface Status { ok: boolean; checks: Check[]; schools: { active: number; suspended: number }; version: string }
+
+interface PlatformAiSettings {
+  hasPlatformApiKey: boolean;
+  hasStoredPlatformApiKey: boolean;
+  hasEnvironmentApiKey: boolean;
+  ai: {
+    mode: string;
+    model: string | null;
+    label: string;
+  };
+}
 
 // Design preview sample data, same shape as GET /api/platform/status.
 const sample: Status = {
@@ -24,6 +36,53 @@ const sample: Status = {
 
 export default function KanavoogleStatus(_: Props) {
   const status = useApiData('/platform/status', sample);
+  const platformAi = useApiData<PlatformAiSettings>('/platform/ai', {
+  hasPlatformApiKey: false,
+  hasStoredPlatformApiKey: false,
+  hasEnvironmentApiKey: false,
+  ai: {
+    mode: 'off',
+    model: null,
+    label: 'Not set up',
+  },
+});
+
+const [platformApiKey, setPlatformApiKey] = useState('');
+const [clearPlatformApiKey, setClearPlatformApiKey] = useState(false);
+const [aiSettingsBusy, setAiSettingsBusy] = useState(false);
+const [aiSettingsMessage, setAiSettingsMessage] = useState<string | null>(null);
+const savePlatformAiSettings = async () => {
+  setAiSettingsBusy(true);
+  setAiSettingsMessage(null);
+
+  try {
+    const result = await apiSend<{
+      ok: boolean;
+      hasStoredPlatformApiKey: boolean;
+      hasEnvironmentApiKey: boolean;
+    }>('PUT', '/platform/ai', {
+      ...(platformApiKey.trim()
+        ? { anthropicApiKey: platformApiKey.trim() }
+        : {}),
+      ...(clearPlatformApiKey
+        ? { clearPlatformApiKey: true }
+        : {}),
+    });
+
+    setPlatformApiKey('');
+    setClearPlatformApiKey(false);
+    await platformAi.reload();
+    setAiSettingsMessage('Platform AI settings saved.');
+  } catch (err) {
+    setAiSettingsMessage(
+      err instanceof ApiRequestError
+        ? err.message
+        : 'Could not save platform AI settings',
+    );
+  } finally {
+    setAiSettingsBusy(false);
+  }
+};
   if (!status.ready) return <PageStatus error={status.error} onRetry={status.reload} />;
   const { ok, checks, schools, version } = status.data;
   const problems = checks.filter((c) => !c.ok);
@@ -60,6 +119,84 @@ export default function KanavoogleStatus(_: Props) {
           ))}
         </ul>
       </Card>
+            <div className="mt-6">
+        <Card>
+          <div className="mb-4">
+            <h2 className="font-display font-semibold text-lg text-gray-900">
+              Platform AI configuration
+            </h2>
+            <p className="text-sm text-gray-600 mt-1">
+              Manage the shared Anthropic API key used by schools configured
+              to use platform-managed AI. Kanavoogle pays for this usage.
+            </p>
+          </div>
+
+          {!platformAi.ready ? (
+            <PageStatus error={platformAi.error} onRetry={platformAi.reload} />
+          ) : (
+            <div className="space-y-4">
+              <div className="text-sm text-gray-700 space-y-1">
+                <p><strong>AI status:</strong> {platformAi.data.ai.label}</p>
+                <p><strong>Stored platform key:</strong> {platformAi.data.hasStoredPlatformApiKey ? 'Configured' : 'Not configured'}</p>
+                <p><strong>Environment key:</strong> {platformAi.data.hasEnvironmentApiKey ? 'Configured' : 'Not configured'}</p>
+              </div>
+
+              <Field
+                label="Shared Anthropic API key"
+                hint={platformAi.data.hasStoredPlatformApiKey
+                  ? 'A key is saved. Enter a new key only if you want to replace it.'
+                  : 'No database key is saved. Enter the shared Anthropic API key here.'}
+              >
+                <Input
+                  type="password"
+                  autoComplete="new-password"
+                  value={platformApiKey}
+                  onChange={(e) => {
+                    setPlatformApiKey(e.target.value);
+                    setClearPlatformApiKey(false);
+                  }}
+                  placeholder={platformAi.data.hasStoredPlatformApiKey
+                    ? 'Enter a new key to replace it'
+                    : 'sk-ant-...'}
+                />
+              </Field>
+
+              {platformAi.data.hasStoredPlatformApiKey && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="text-red-600"
+                  onClick={() => {
+                    setClearPlatformApiKey(true);
+                    setPlatformApiKey('');
+                  }}
+                >
+                  Clear saved platform key
+                </Button>
+              )}
+
+              {clearPlatformApiKey && (
+                <Alert tone="amber">
+                  The saved platform key will be cleared when you save.
+                </Alert>
+              )}
+
+              {aiSettingsMessage && (
+                <p className="text-sm text-gray-600">{aiSettingsMessage}</p>
+              )}
+
+              <Button
+                type="button"
+                accent="blue"
+                busy={aiSettingsBusy}
+                onClick={savePlatformAiSettings}
+              >
+                Save platform AI settings
+              </Button>
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
