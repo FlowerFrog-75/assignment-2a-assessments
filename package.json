@@ -26,11 +26,13 @@
     "fabric:down": "bash fabric/network.sh down",
     "fabric:status": "bash fabric/network.sh status",
     "fabric:clean": "bash fabric/network.sh clean",
-    "ledger:sync": "tsx server/scripts/ledger-sync.ts",
-    "ledger:verify": "tsx server/scripts/ledger-verify.ts",
-    "ai:smoke": "tsx server/scripts/ai-smoke.ts",
-    "ai:check": "tsx server/scripts/ai-check.ts",
-    "test:isolation": "tsx server/scripts/isolation-test.ts"
+    "ledger:sync": "node server/scripts/run.mjs ledger-sync.ts",
+    "ledger:verify": "node server/scripts/run.mjs ledger-verify.ts",
+    "ai:smoke": "node server/scripts/run.mjs ai-smoke.ts",
+    "ai:check": "node server/scripts/run.mjs ai-check.ts",
+    "test:isolation": "node server/scripts/run.mjs isolation-test.ts",
+    "test:e2e": "node server/scripts/run.mjs e2e-test.ts",
+    "test:report": "node server/scripts/run.mjs test-report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.6.0",
