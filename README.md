@@ -95,6 +95,10 @@ Kanavoogle sets the Anthropic API key on the **System Status** page, and any sch
 | `pnpm fabric:up` / `fabric:down` / `fabric:status` / `fabric:clean` | Fabric network |
 | `pnpm ledger:sync` | Write pending coins to the ledger now, for every school (the app also retries on its own) |
 | `pnpm ledger:verify` | Check every school against the ledger (`--school`, `--probe`) |
-| `pnpm test:isolation` | Prove schools can't see each other's data (needs MongoDB; creates and removes two test schools) |
+| `pnpm test:isolation` | Prove schools can't see each other's data, 49 checks (needs MongoDB; creates and removes two test schools) |
 | `pnpm ai:smoke` | Test the AI workflow with a scripted client (needs MongoDB) |
+| `pnpm test:e2e` | Question review, shuffled options, coins, blockchain and a signed share link, 26 checks (needs MongoDB and Fabric; creates and removes a test school) |
+| `pnpm test:report` | Run all four test suites and save a dated report in `test-results/` |
 | `pnpm ai:check` | Check the real AI works with your key, and why not |
+
+On an installed server, `sudo dsw test` runs the same four suites and saves the report in your home folder (`~/dsw-test-results/`). The `pnpm` test commands also work there from `/opt/dsw`: they run inside the app container.

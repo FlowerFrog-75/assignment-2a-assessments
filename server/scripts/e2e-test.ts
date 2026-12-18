@@ -209,6 +209,7 @@ async function main() {
     // The classmate picks the first option on screen each time and gets half marks for the written answer.
     const { attemptId: attempt2 } = await classmate.call("POST", `/me/assessments/${templateId}/start`);
     const classmatePaper = await classmate.call<{ questions: Question[] }>("GET", `/me/attempts/${attempt2}`);
+    check(order(classmatePaper) !== order(paper1), "two students get the options in different orders");
     for (const q of classmatePaper.questions) await classmate.call("PUT", `/me/attempts/${attempt2}/responses`, { itemId: q.itemId, answer: q.type === "multiple_choice" ? q.options[0].key : "A hat." });
     await classmate.call("POST", `/me/attempts/${attempt2}/submit`);
     const marking2 = await teacher.call<{ questions: { itemId: string; type: string; points: number }[] }>("GET", `/teaching/marking/${attempt2}`);

@@ -65,6 +65,7 @@ Always run `dsw` with `sudo`:
 | `sudo dsw set-ai-key` | Turn on the AI assistant with a key kept on the server (checks it works afterwards). Easier: Kanavoogle's **System Status** page |
 | `sudo dsw ai-check` | Check the AI assistant works, and say why if it doesn't |
 | `sudo dsw ledger-check` | Compare every school with the blockchain |
+| `sudo dsw test` | Run every test suite (school isolation, AI, end-to-end, blockchain audit) and save a dated report in `~/dsw-test-results/`. Test schools are made and deleted; real schools are only read |
 | `sudo dsw sample-school` | Add the sample school for demos (never on a real school's server) |
 | `sudo dsw uninstall` | Remove everything: every school's data, the blockchain and `/opt/dsw` (asks first, makes a last backup, keeps `/var/backups/dsw`) |
 
