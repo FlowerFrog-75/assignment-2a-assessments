@@ -44,25 +44,7 @@ The three groups the system serves (students, schools, local businesses) each us
 
 The ledger holds wallet IDs and result fingerprints, never names. [docs/SECURITY.md](docs/SECURITY.md) covers the user groups, the privacy techniques we evaluated and why we chose these; [fabric/README.md](fabric/README.md) covers the network.
 
-## Run it locally
-
-Needs Node.js 22, pnpm and Docker.
-
-```bash
-pnpm install
-cp mongodb/.env.example mongodb/.env   # set the passwords
-cp .env.example .env.local             # use the same app password in MONGODB_URI
-pnpm db:up
-pnpm fabric:up
-pnpm kanavoogle:add --email you@example.com --first Your --last Name
-pnpm dev:full                          # open http://localhost:8443
-```
-
-Sign in with the temporary password it prints, then add a school on the **Schools** page.
-
 ## Sample school
-
-`pnpm sample:school` adds a sample school with a class, a few weeks of results, coins on the ledger, AI questions waiting for review, and one assessment left to sit:
 
 | Role | Email | Password |
 | --- | --- | --- |
@@ -78,27 +60,3 @@ Sample accounts skip 2FA and only work in sample mode (on in development; on a d
 - **Suggest marks and draft feedback** for written answers, once a school's admin turns it on in School Settings. Answers are sent without names, and nothing is saved until the teacher saves it.
 
 Kanavoogle sets the Anthropic API key on the **System Status** page, and any school can use its own key instead (**School Settings → AI assistant**). Keys are stored encrypted and never shown again. `sudo dsw set-ai-key` (or `ANTHROPIC_API_KEY` locally) sets a fallback key on the server. Without a key the AI buttons are disabled, except in sample mode, where an offline demo runs the same steps and is labelled *Offline demo · not real AI*.
-
-## Scripts
-
-| Command | What it does |
-| --- | --- |
-| `pnpm dev:full` | API and front end together |
-| `pnpm dev` / `pnpm api` | Front end only / API only |
-| `pnpm build` then `pnpm start` | Production build, served by the API (needs `APP_SECRET`) |
-| `pnpm typecheck` | Type-check front end and server |
-| `pnpm db:up` / `db:down` / `db:shell` / `db:logs` / `db:backup` / `db:indexes` | MongoDB |
-| `pnpm kanavoogle:add` | Create a Kanavoogle account |
-| `pnpm account:reset --email <email>` | New temporary password (and 2FA reset) for any account |
-| `pnpm db:starter-items --school <web name>` | Load 28 starter questions into a school, ready to use |
-| `pnpm sample:school` | Add the sample school |
-| `pnpm fabric:up` / `fabric:down` / `fabric:status` / `fabric:clean` | Fabric network |
-| `pnpm ledger:sync` | Write pending coins to the ledger now, for every school (the app also retries on its own) |
-| `pnpm ledger:verify` | Check every school against the ledger (`--school`, `--probe`) |
-| `pnpm test:isolation` | Prove schools can't see each other's data, 49 checks (needs MongoDB; creates and removes two test schools) |
-| `pnpm ai:smoke` | Test the AI workflow with a scripted client (needs MongoDB) |
-| `pnpm test:e2e` | Question review, shuffled options, coins, blockchain and a signed share link, 26 checks (needs MongoDB and Fabric; creates and removes a test school) |
-| `pnpm test:report` | Run all four test suites and save a dated report in `test-results/` |
-| `pnpm ai:check` | Check the real AI works with your key, and why not |
-
-On an installed server, `sudo dsw test` runs the same four suites and saves the report in your home folder (`~/dsw-test-results/`). The `pnpm` test commands also work there from `/opt/dsw`: they run inside the app container.

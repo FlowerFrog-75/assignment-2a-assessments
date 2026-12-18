@@ -37,6 +37,18 @@ One install serves many schools. Each school has its own database (`<MONGODB_URI
 - Kanavoogle accounts exist only in the platform database. They reach `/api/platform/*`, and the admin routes of a school they open with the `X-School` header. The header is ignored for every other account, and on `/auth`, `/platform`, `/signup` and `/verify`. Their actions in a school are audit-logged with their name, and students see them in their access log.
 - `pnpm test:isolation` creates two schools through the API and checks no role can reach the other school's data. Run it after any change to sessions, models or routes.
 
+## Tests
+
+| Command | What it checks |
+| --- | --- |
+| `pnpm test:isolation` | Schools can't see each other's data: 49 checks on two throwaway schools |
+| `pnpm ai:smoke` | The AI question writer and marking helpers, with a scripted client (no API key) |
+| `pnpm test:e2e` | Question review, shuffled options, complexity-based coins, the Blockchain Check and a signed share link (including a tamper test): 26 checks on a throwaway school. Needs Fabric running |
+| `pnpm ledger:verify` | Every school's coins and result fingerprints against the blockchain (read-only) |
+| `pnpm test:report` | All four, one after another, saved as a dated report in `test-results/` |
+
+Run them from the project folder. In a development checkout they need `pnpm install`, a `.env.local` copied from `.env.example`, MongoDB (`pnpm db:up`) and Fabric (`pnpm fabric:up`). On an installed server, run them from `/opt/dsw` (they run inside the app container and use sudo), or run `sudo dsw test`, which needs no pnpm and saves the report in `~/dsw-test-results/`. The test schools are deleted afterwards; the end-to-end test's few coin records stay on the blockchain, which can't delete anything.
+
 ## Security
 
 - Passwords use scrypt. Staff must also use a TOTP app; their secrets are encrypted with a key from `APP_SECRET`.
